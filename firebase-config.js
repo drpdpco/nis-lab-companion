@@ -5,18 +5,18 @@
 window.NIS_CONFIG = {
   // Firebase console → Project settings → General → Your apps → Web app → "firebaseConfig"
   firebase: {
-    apiKey: "PASTE_YOUR_API_KEY",
-    authDomain: "your-project.firebaseapp.com",
-    projectId: "your-project",
-    storageBucket: "your-project.appspot.com",
-    messagingSenderId: "000000000000",
-    appId: "1:000000000000:web:0000000000000000"
+    apiKey: "AIzaSyCdE_g1xUOvwqRs-BcPeikA8EmT4SN-fWQ",
+    authDomain: "nis-sla.firebaseapp.com",
+    projectId: "nis-sla",
+    storageBucket: "nis-sla.firebasestorage.app",
+    messagingSenderId: "657741588164",
+    appId: "1:657741588164:web:f5a345f857b5b0809d4b91"
   },
 
   // People who become ADMIN when they register with these emails (write them in lower case).
   // Put the same emails in firestore.rules → isAdminEmail().
-  adminEmails: ["admin@yourcollege.edu"],
+  adminEmails: ["drpdpco@gmail.com"],
 
   // Shown on the sign-in page and the top bar.
-  institute: "Your Polytechnic"
+  institute: ""
 };
