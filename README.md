@@ -1,0 +1,79 @@
+# NIS Lab Companion
+
+A web app for the **Network and Information Security** course (self-learning assessment, SLA).
+
+- **Teachers** assign syllabus tasks (assignments, micro projects, assignment-bank tasks or their own) to all students, one batch, or selected students. Then they review submissions, give marks and feedback, return work for revision, and export the marks register.
+- **Students** sign in, see their tasks with due dates, use the built-in notes, labs and AI prompts, and submit an answer, a link to their report or code, and an AI-usage log.
+- **Admin** does everything a teacher does and also sets each user's role (student / teacher / admin).
+- **Working labs in the browser:** digital signatures, RSA, PGP-style email, Caesar, AES and RSA, Diffie–Hellman, an attack simulator, DAC/MAC/RBAC, audio and image steganography, a client/server handshake, a two-technique comparison, an MFA report builder and an X.509 certificate generator.
+
+It is a static site, so it is hosted free on **GitHub Pages**. Logins and data use **Firebase** (free Spark plan).
+
+---
+
+## Try it first (demo mode)
+
+Until you fill in `firebase-config.js`, the app runs in **demo mode**. It has sample accounts, and data stays in your own browser. Every sample account uses the password `demo1234`:
+
+| Role | Email |
+|---|---|
+| Admin | admin@demo.nis |
+| Teacher | teacher@demo.nis |
+| Student (batch CO5I-A) | aarav@demo.nis, sneha@demo.nis |
+| Student (batch CO5I-B) | omkar@demo.nis |
+
+Run it locally with any static server, from this folder:
+
+```
+npx serve .
+```
+
+or `python -m http.server 8000`. Then open the address it prints. Opening `index.html` by double-click also works, but some browsers turn off the crypto labs on `file://` pages.
+
+---
+
+## Set up real logins (Firebase, about 15 minutes)
+
+1. Go to <https://console.firebase.google.com> → **Add project** (Google Analytics is not needed).
+2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable.**
+3. **Build → Firestore Database → Create database.** Choose *production mode* and a region near you (e.g. `asia-south1`, Mumbai).
+4. **Firestore → Rules:** paste the contents of `firestore.rules`. Replace `admin@yourcollege.edu` with your admin email in lower case, then **Publish**.
+5. **Project settings (gear) → General → Your apps → Web (`</>`)**: register an app. Copy the `firebaseConfig` values into `firebase-config.js`. Put the same admin email in `adminEmails`, and set `institute`.
+   *The Firebase web API key is meant to be public. Security comes from the Firestore rules in step 4.*
+6. **Authentication → Settings → Authorized domains → Add domain:** `YOUR-GITHUB-USERNAME.github.io`.
+7. Open the site and **register with the admin email**. That account becomes admin.
+8. Ask teachers to register. In **Users and roles**, change their role to *teacher*.
+9. Share the link with students. They register with their name, roll number and batch (e.g. `CO5I-A`).
+
+## Publish on GitHub Pages
+
+1. Create a new repository on GitHub (e.g. `nis-lab-companion`) and upload all files in this folder, keeping the `css/` and `js/` folders.
+   With Git:
+   ```
+   git init
+   git add .
+   git commit -m "NIS Lab Companion"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USERNAME/nis-lab-companion.git
+   git push -u origin main
+   ```
+2. In the repository: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save.**
+3. After about a minute the site is live at `https://YOUR-USERNAME.github.io/nis-lab-companion/`.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | Page shell: sign-in screen and app layout |
+| `firebase-config.js` | Your Firebase keys, admin emails and institute name |
+| `firestore.rules` | Who can read and write what (paste into Firebase) |
+| `js/lms.js` | Accounts, roles, assigning, submitting, grading, marks register |
+| `js/labs.js` | Learning content, interactive labs and AI prompts |
+| `css/app.css`, `css/lms.css` | Styles (light and dark themes) |
+
+## Notes
+
+- **What students submit:** a written answer (up to 60,000 characters), plus a link to files on Google Drive, GitHub or OneDrive. The app does not upload files; Firebase file storage needs a paid plan.
+- **Who can see what:** students can read only their own submissions and can never set marks. Once work is graded, the student cannot change it. A teacher can *Return for revision* to reopen it.
+- **The AI tutor:** the in-app tutor works only when the page is opened inside Claude. On GitHub Pages, students copy the ready prompts into any AI platform. Each submission includes an AI-usage log.
+- **Free-plan limits:** the Firebase free plan allows 50,000 reads and 20,000 writes per day, which is plenty for a class.

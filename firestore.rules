@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// NIS Lab Companion – Firestore security rules.
+// Paste into Firebase console → Firestore Database → Rules → Publish.
+// Replace the admin email below with the one(s) in firebase-config.js (lower case).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdminEmail() { return signedIn() && request.auth.token.email in ['admin@yourcollege.edu']; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isAdmin() { return hasProfile() && profile().role == 'admin'; }
+    function isStaff() { return hasProfile() && profile().role in ['teacher', 'admin']; }
+
+    // User profiles. Everyone registers as a student; only an admin can change roles.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && (request.resource.data.role == 'student'
+            || (request.resource.data.role == 'admin' && isAdminEmail()));
+      allow update: if isAdmin()
+        || (request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.email == resource.data.email);
+      allow delete: if isAdmin();
+    }
+
+    // Tasks assigned by teachers. Students can read them; only staff create them.
+    match /assignments/{id} {
+      allow read: if signedIn();
+      allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if isAdmin() || (isStaff() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // Submissions: id = <assignmentId>_<studentUid>.
+    // A student sees and writes only their own, cannot give themselves marks,
+    // and cannot change a submission once it is graded. Staff can read and grade all.
+    match /submissions/{id} {
+      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || isStaff());
+      allow create: if signedIn()
+        && request.resource.data.studentId == request.auth.uid
+        && id == request.resource.data.assignmentId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId))
+        && request.resource.data.status == 'submitted'
+        && !('marks' in request.resource.data)
+        && !('feedback' in request.resource.data);
+      allow update: if isStaff()
+        || (resource.data.studentId == request.auth.uid
+            && resource.data.status != 'graded'
+            && request.resource.data.studentId == request.auth.uid
+            && request.resource.data.assignmentId == resource.data.assignmentId
+            && request.resource.data.status == 'submitted'
+            && request.resource.data.get('marks', null) == resource.data.get('marks', null)
+            && request.resource.data.get('feedback', null) == resource.data.get('feedback', null));
+      allow delete: if isStaff();
+    }
+  }
+}
