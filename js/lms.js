@@ -16,7 +16,8 @@ const ERR = {
   'auth/invalid-login-credentials': 'Email or password is incorrect.', 'auth/email-already-in-use': 'An account with this email already exists. Sign in instead.',
   'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
   'auth/network-request-failed': 'No connection to the server. Check your internet and try again.', 'permission-denied': 'You do not have permission to do that. Ask the admin to check your role.',
-  'unavailable': 'The database is unreachable. Check your internet and try again.'
+  'unavailable': 'The database is unreachable. Check your internet and try again.',
+  'app/removed': 'This account was removed by the admin and can no longer use the app. Contact your teacher if you think this is a mistake.'
 };
 const errMsg = e => ERR[e?.code] || e?.message || 'Something went wrong. Try again.';
 
@@ -55,7 +56,11 @@ const Demo = {
   pub(u) { if (!u) return null; const {pw, ...rest} = u; return rest; },
   onAuth(cb) { this.cb = cb; cb(this.pub(this.d.users[this.uid])); },
   setSession(uid) { this.uid = uid; try { uid ? localStorage.setItem(this.SKEY, uid) : localStorage.removeItem(this.SKEY); } catch {} this.cb(this.pub(this.d.users[uid])); },
-  async signIn(email, pw) { const u = Object.values(this.d.users).find(x => x.email.toLowerCase() === email.toLowerCase()); if (!u || u.pw !== await pwHash(email, pw)) throw {code: 'auth/invalid-credential'}; this.setSession(u.uid); },
+  async signIn(email, pw) {
+    const u = Object.values(this.d.users).find(x => x.email.toLowerCase() === email.toLowerCase());
+    if (!u && Object.values(this.d.removed || {}).some(r => r.email.toLowerCase() === email.toLowerCase())) throw {code: 'app/removed'};
+    if (!u || u.pw !== await pwHash(email, pw)) throw {code: 'auth/invalid-credential'}; this.setSession(u.uid);
+  },
   async signUp({name, email, password, roll, batch}) {
     if (!/^\S+@\S+\.\S+$/.test(email)) throw {code: 'auth/invalid-email'}; if (password.length < 6) throw {code: 'auth/weak-password'};
     if (Object.values(this.d.users).some(x => x.email.toLowerCase() === email.toLowerCase())) throw {code: 'auth/email-already-in-use'};
@@ -66,6 +71,13 @@ const Demo = {
   async resetPassword() { throw {message: 'Password reset by email works once Firebase is configured. In demo mode, every sample account uses demo1234.'}; },
   async listUsers() { return Object.values(this.d.users).map(u => this.pub(u)); },
   async updateUser(uid, patch) { Object.assign(this.d.users[uid], patch); this.write(); },
+  async removeUser(uid, by) {
+    const u = this.d.users[uid]; if (!u) return; this.d.removed = this.d.removed || {};
+    this.d.removed[uid] = {uid, email: u.email, name: u.name || '', role: u.role, roll: u.roll || '', batch: u.batch || '', removedAt: Date.now(), removedBy: by, saved: u};
+    delete this.d.users[uid]; for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].studentId === uid) delete this.d.submissions[k]; this.write();
+  },
+  async listRemoved() { return Object.values(this.d.removed || {}).map(({saved, ...r}) => r).sort((a, b) => b.removedAt - a.removedAt); },
+  async restoreUser(uid) { const r = this.d.removed?.[uid]; if (!r) return; this.d.users[uid] = {...r.saved, role: 'student'}; delete this.d.removed[uid]; this.write(); },
   async listAssignments() { return Object.values(this.d.assignments).sort((a, b) => b.createdAt - a.createdAt); },
   async createAssignment(a) { const id = 'a' + rid(); this.d.assignments[id] = {...a, id}; this.write(); return id; },
   async deleteAssignment(id) { delete this.d.assignments[id]; for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].assignmentId === id) delete this.d.submissions[k]; this.write(); },
@@ -83,7 +95,12 @@ const Fire = {
     this.auth.onAuthStateChanged(async u => {
       if (this.creating) return;
       if (!u) return cb(null);
-      try { const d = await this.fs.collection('users').doc(u.uid).get(); cb(d.exists ? {uid: u.uid, ...d.data()} : {uid: u.uid, email: u.email, incomplete: true}); }
+      try {
+        const d = await this.fs.collection('users').doc(u.uid).get();
+        if (d.exists) return cb({uid: u.uid, ...d.data()});
+        let removed = false; try { removed = (await this.fs.collection('removed').doc(u.uid).get()).exists; } catch {}
+        cb(removed ? {uid: u.uid, email: u.email, removed: true} : {uid: u.uid, email: u.email, incomplete: true});
+      }
       catch (e) { toast(errMsg(e)); cb({uid: u.uid, email: u.email, incomplete: true}); }
     });
   },
@@ -102,6 +119,14 @@ const Fire = {
   resetPassword(email) { return this.auth.sendPasswordResetEmail(email); },
   async listUsers() { const s = await this.fs.collection('users').get(); return s.docs.map(d => ({uid: d.id, ...d.data()})); },
   updateUser(uid, patch) { return this.fs.collection('users').doc(uid).update(patch); },
+  async removeUser(uid, by, u = {}) {
+    const subs = await this.listSubmissions({studentId: uid}); const b = this.fs.batch();
+    subs.forEach(s => b.delete(this.fs.collection('submissions').doc(s.id)));
+    b.set(this.fs.collection('removed').doc(uid), {email: u.email || '', name: u.name || '', role: u.role || '', roll: u.roll || '', batch: u.batch || '', removedAt: Date.now(), removedBy: by});
+    b.delete(this.fs.collection('users').doc(uid)); await b.commit();
+  },
+  async listRemoved() { const s = await this.fs.collection('removed').get(); return s.docs.map(d => ({uid: d.id, ...d.data()})).sort((a, b) => b.removedAt - a.removedAt); },
+  restoreUser(uid) { return this.fs.collection('removed').doc(uid).delete(); },
   async listAssignments() { const s = await this.fs.collection('assignments').get(); return s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.createdAt - a.createdAt); },
   async createAssignment(a) { const r = await this.fs.collection('assignments').add(a); return r.id; },
   async deleteAssignment(id) { const subs = await this.listSubmissions({assignmentId: id}); const b = this.fs.batch(); subs.forEach(s => b.delete(this.fs.collection('submissions').doc(s.id))); b.delete(this.fs.collection('assignments').doc(id)); await b.commit(); },
@@ -338,9 +363,44 @@ async function studentsView(main) {
 /* Admin: users and roles */
 async function usersView(main) {
   loading(main, 'users');
-  const users = (await API.listUsers()).sort((a, b) => ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || String(a.name).localeCompare(String(b.name)));
-  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Administration</span>${roleChip('admin')}</div><h1>Users and roles</h1><p class="lede">Everyone registers as a student. Give teachers the <b>teacher</b> role here. Admins can do everything teachers can, and manage roles.</p></header>
-    <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th>Role</th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.name || '')}</td><td class="small">${esc(u.email || '')}</td><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.batch || '')}</td><td>${u.uid === ME.uid ? roleChip(u.role) + ' <span class="small muted">(you)</span>' : `<select data-role="${esc(u.uid)}" aria-label="Role for ${esc(u.name || '')}">${ROLES.map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const [all, removed, subs] = await Promise.all([API.listUsers(), API.listRemoved().catch(() => []), API.listSubmissions().catch(() => [])]);
+  const users = all.sort((a, b) => ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || String(a.batch).localeCompare(String(b.batch)) || String(a.roll).localeCompare(String(b.roll), undefined, {numeric: true}) || String(a.name).localeCompare(String(b.name)));
+  const batches = [...new Set(users.map(u => (u.batch || '').trim()).filter(Boolean))].sort();
+  const f = store.get('usersFilter', {role: '', batch: ''});
+  const shown = users.filter(u => (!f.role || u.role === f.role) && (!f.batch || (u.batch || '').trim() === f.batch));
+  const subCount = uid => subs.filter(s => s.studentId === uid).length;
+  const sel = new Set();
+  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Administration</span>${roleChip('admin')}</div><h1>Users and roles</h1><p class="lede">Everyone registers as a student. Give teachers the <b>teacher</b> role here, and remove accounts that should no longer use the app, such as students who have left or a batch that has finished the course.</p></header>
+    <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Role<select id="ufRole"><option value="">All roles</option>${ROLES.map(r => `<option${r === f.role ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="ufBatch"><option value="">All batches</option>${batches.map(b => `<option${b === f.batch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+      <span class="spacer" style="flex:1"></span><button class="btn" id="uRemoveSel" disabled>Remove selected</button></div>
+    <div id="uConfirm" hidden></div>
+    <div class="tw"><table class="t"><thead><tr><th><input type="checkbox" id="uAll" aria-label="Select all shown users"></th><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th class="num">Submissions</th><th>Role</th><th></th></tr></thead><tbody>${shown.map(u => { const me = u.uid === ME.uid; return `<tr><td>${me ? '' : `<input type="checkbox" data-sel="${esc(u.uid)}" aria-label="Select ${esc(u.name || u.email || '')}">`}</td><td>${esc(u.name || '')}</td><td class="small">${esc(u.email || '')}</td><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.batch || '')}</td><td class="num">${subCount(u.uid) || ''}</td><td>${me ? roleChip(u.role) + ' <span class="small muted">(you)</span>' : `<select data-role="${esc(u.uid)}" aria-label="Role for ${esc(u.name || '')}">${ROLES.map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select>`}</td><td>${me ? '' : `<button class="btn sm ghost" data-remove="${esc(u.uid)}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No users match this filter.</td></tr>'}</tbody></table></div>
+    ${sec('Removed', 'Removed accounts', removed.length ? `<p class="small muted">These people are blocked from the app. Their profile, submissions and marks were deleted. ${API.mode === 'firebase' ? 'Their sign-in login still exists in Firebase; to delete it completely (and free the email address), open Firebase console → Authentication → Users and delete it there.' : ''}</p>
+      <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th>Removed</th><th></th></tr></thead><tbody>${removed.map(r => `<tr><td>${esc(r.name || '')}</td><td class="small">${esc(r.email || '')}</td><td class="mono">${esc(r.roll || '')}</td><td>${esc(r.batch || '')}</td><td class="small">${esc(fmtTime(r.removedAt))}</td><td><button class="btn sm" data-restore="${esc(r.uid)}">Allow back</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">No removed accounts.</div>')}</div>`;
+  const setF = (k, v) => { f[k] = v; store.set('usersFilter', f); route(); };
+  $('#ufRole').onchange = e => setF('role', e.target.value); $('#ufBatch').onchange = e => setF('batch', e.target.value);
+  const syncSel = () => { const b = $('#uRemoveSel'); b.disabled = !sel.size; b.textContent = sel.size ? `Remove selected (${sel.size})` : 'Remove selected'; };
+  $$('[data-sel]').forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); syncSel(); });
+  $('#uAll').onchange = e => { $$('[data-sel]').forEach(c => { c.checked = e.target.checked; c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); }); syncSel(); };
+  const confirmRemove = uids => {
+    const list = users.filter(u => uids.includes(u.uid)); const n = list.length, ns = list.reduce((k, u) => k + subCount(u.uid), 0);
+    const box = $('#uConfirm'); box.hidden = false;
+    box.innerHTML = `<div class="feedback ret"><b>Remove ${n === 1 ? esc(list[0].name || list[0].email) : n + ' accounts'}?</b>
+      <span>${n === 1 ? '' : esc(list.slice(0, 6).map(u => u.name || u.email).join(', ')) + (n > 6 ? ' and ' + (n - 6) + ' more. ' : '. ')}This deletes ${n === 1 ? 'their' : 'their'} profile${n === 1 ? '' : 's'} and ${ns} submission${ns === 1 ? '' : 's'} with marks, and blocks ${n === 1 ? 'the account' : 'these accounts'} from the app. Submissions and marks cannot be recovered, so export the marks register first if you need it.</span>
+      <div class="row"><button class="btn primary" id="uDoRemove">Remove permanently</button><button class="btn" id="uCancel">Cancel</button><span class="small muted" id="uProg"></span></div></div>`;
+    box.scrollIntoView({behavior: 'smooth', block: 'center'});
+    $('#uCancel').onclick = () => { box.hidden = true; };
+    $('#uDoRemove').onclick = async () => {
+      const b = $('#uDoRemove'); b.disabled = true; $('#uCancel').disabled = true; let ok = 0;
+      for (const u of list) { $('#uProg').textContent = `Removing ${ok + 1} of ${n}…`; try { await API.removeUser(u.uid, ME.uid, u); ok++; } catch (e) { toast(errMsg(e)); break; } }
+      toast(ok === n ? (n === 1 ? 'Account removed.' : n + ' accounts removed.') : `Removed ${ok} of ${n}. The rest were not removed.`); route();
+    };
+  };
+  $('#uRemoveSel').onclick = () => confirmRemove([...sel]);
+  $$('[data-remove]').forEach(b => b.onclick = () => confirmRemove([b.dataset.remove]));
+  $$('[data-restore]').forEach(b => b.onclick = async () => { b.disabled = true; try { await API.restoreUser(b.dataset.restore); toast(API.mode === 'firebase' ? 'Allowed back. They will set up their profile again at their next sign-in.' : 'Account restored as a student.'); route(); } catch (e) { toast(errMsg(e)); b.disabled = false; } });
   $$('[data-role]').forEach(s => s.onchange = async () => { s.disabled = true; try { await API.updateUser(s.dataset.role, {role: s.value}); toast('Role updated to ' + s.value + '.'); } catch (e) { toast(errMsg(e)); route(); } s.disabled = false; });
 }
 
@@ -453,9 +513,11 @@ $('#forgotBtn').onclick = async () => {
 };
 function paintUser() { $('#who').innerHTML = `<span class="nm">${esc(ME.name || ME.email)}</span>${roleChip(ME.role)}`; }
 
+let removedNotice = false;
 function onUser(u) {
   ME = u;
-  if (!u) { show('auth'); authTab('in'); return; }
+  if (u && u.removed) { ME = null; removedNotice = true; API.signOut(); return; }
+  if (!u) { show('auth'); authTab('in'); if (removedNotice) { removedNotice = false; authErr({code: 'app/removed'}); } return; }
   if (u.incomplete) { show('auth'); authTab('profile'); return; }
   show('app'); paintUser(); route();
 }

@@ -75,5 +75,6 @@ or `python -m http.server 8000`. Then open the address it prints. Opening `index
 
 - **What students submit:** a written answer (up to 60,000 characters), plus a link to files on Google Drive, GitHub or OneDrive. The app does not upload files; Firebase file storage needs a paid plan.
 - **Who can see what:** students can read only their own submissions and can never set marks. Once work is graded, the student cannot change it. A teacher can *Return for revision* to reopen it.
+- **Removing accounts:** in **Users and roles**, the admin can remove a student or teacher. You can select several at once, for example a whole batch at the end of the year. Removing deletes their profile and all their submissions and marks, and blocks the account from the app. **Allow back** lifts the block. A website cannot delete someone else's Firebase login without a paid-plan server function. So to delete the login itself and free the email address, also delete the user in Firebase console → Authentication → Users.
 - **The AI tutor:** the in-app tutor works only when the page is opened inside Claude. On GitHub Pages, students copy the ready prompts into any AI platform. Each submission includes an AI-usage log.
 - **Free-plan limits:** the Firebase free plan allows 50,000 reads and 20,000 writes per day, which is plenty for a class.

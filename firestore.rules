@@ -18,6 +18,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow create: if signedIn() && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/removed/$(uid))
         && request.resource.data.email == request.auth.token.email
         && (request.resource.data.role == 'student'
             || (request.resource.data.role == 'admin' && isAdminEmail()));
@@ -28,9 +29,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Tasks assigned by teachers. Students can read them; only staff create them.
+    // Accounts removed by the admin. The person may read their own entry (to see why
+    // they are blocked) but cannot create a new profile while it exists.
+    match /removed/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Tasks assigned by teachers. Students with a profile can read them; only staff create them.
     match /assignments/{id} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if isAdmin() || (isStaff() && resource.data.createdBy == request.auth.uid);
     }
@@ -40,7 +48,7 @@ service cloud.firestore {
     // and cannot change a submission once it is graded. Staff can read and grade all.
     match /submissions/{id} {
       allow read: if signedIn() && (resource.data.studentId == request.auth.uid || isStaff());
-      allow create: if signedIn()
+      allow create: if hasProfile()
         && request.resource.data.studentId == request.auth.uid
         && id == request.resource.data.assignmentId + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId))
@@ -48,7 +56,7 @@ service cloud.firestore {
         && !('marks' in request.resource.data)
         && !('feedback' in request.resource.data);
       allow update: if isStaff()
-        || (resource.data.studentId == request.auth.uid
+        || (hasProfile() && resource.data.studentId == request.auth.uid
             && resource.data.status != 'graded'
             && request.resource.data.studentId == request.auth.uid
             && request.resource.data.assignmentId == resource.data.assignmentId
