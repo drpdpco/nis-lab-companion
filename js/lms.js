@@ -675,11 +675,7 @@ function renderNav() {
   }
   $('#side').innerHTML = `
     <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>
-    <div class="navgroup"><div class="lbl">Learning library</div>${link('library', 'Course overview')}</div>
-    <div class="navgroup"><div class="lbl">Assignments</div>${grp('Assignments')}</div>
-    <div class="navgroup"><div class="lbl">Assignment bank</div>${link('bank', 'More practice, all COs', BANK.filter(b => isDone(b.id)).length + '/' + BANK.length)}</div>
-    <div class="navgroup"><div class="lbl">Micro projects</div>${grp('Micro projects')}</div>
-    <div class="navgroup"><div class="lbl">Other</div>${grp('Other')}</div>`;
+    ${(() => { const used = new Set(CATALOG_ITEMS.map(i => i.lab).filter(Boolean)); const labs = TASKS.filter(t => used.has(t.id)); return labs.length ? `<div class="navgroup"><div class="lbl">Labs linked in the list</div>${labs.map(t => link(t.id, t.nav)).join('')}</div>` : ''; })()}`;
 }
 function closeMenu() { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
 $('#menuBtn').onclick = () => { const o = !$('#side').classList.contains('open'); $('#side').classList.toggle('open', o); $('#scrim').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', String(o)); };
