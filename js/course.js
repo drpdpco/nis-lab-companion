@@ -269,7 +269,10 @@ function classSheet(doc, studs, D) {
 /* ---------- routes provided by this module ---------- */
 async function courseRoute(main, id) {
   const staff = isStaff(ME);
-  if (id === 'mplist') { currentCtx = 'Micro-project list'; await mpListView(main); return true; }
+  if (id === 'mplist') {
+    if (!staff) { main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Micro project</span></div><h1>Your micro project</h1><p class="lede">Your teacher allots one micro project to your group. You can see it under My group.</p><div class="row"><a class="btn primary" href="#mygroup">Open my group</a></div></header></div>`; return true; }
+    currentCtx = 'Micro-project list'; await mpListView(main); return true;
+  }
   if (id === 'mygroup') { currentCtx = 'Micro-project group'; await myGroupView(main); return true; }
   if (id === 'marksheet') { currentCtx = 'Student marksheet'; await marksheetView(main, null); return true; }
   if (id === 'groups' || id.startsWith('group-') || id.startsWith('marksheet-')) {

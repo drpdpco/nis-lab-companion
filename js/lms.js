@@ -177,7 +177,7 @@ let ME = null;
 
 /* ---------- helpers on assignments ---------- */
 const CATALOG = [...TASKS.map(t => ({id: t.id, label: (t.kind === 'Assignment' ? 'A' + t.num : t.kind === 'Micro project' ? 'MP' + t.num : 'Other') + ' · ' + t.nav, title: t.title, task: t.task, co: t.co, group: t.kind === 'Micro project', marks: t.kind === 'Micro project' ? 25 : 10})),
-  ...BANK.map((b, i) => ({id: b.id, label: 'Bank ' + (i + 1) + ' · ' + b.co + ' · ' + short(b.t, 48), title: short(b.t, 80), task: b.t, co: [b.co], group: false, marks: 10}))];
+  ...BANK.map((b, i) => ({id: b.id, link: '', label: 'Bank ' + (i + 1) + ' · ' + b.co + ' · ' + short(b.t, 48), title: short(b.t, 80), task: b.t, co: [b.co], group: false, marks: 10}))];
 CATALOG.forEach(c => { if (c.link === undefined) c.link = c.id; });
 const catalogItem = id => CATALOG.find(c => c.id === id);
 /* micro-project groups (formed by the teacher), cached after sign-in */
@@ -195,6 +195,20 @@ async function mySubMap(as) {
   for (const a of as) m[a.id] = a.group ? (g ? grp.find(s => s.id === a.id + '_' + g.id) : null) : ind.find(s => s.assignmentId === a.id);
   return m;
 }
+/* Students see only the notes and labs of what their teacher allotted: the lab linked to each
+   allotted activity, and the lab of the micro project allotted to their group. */
+let ACCESS = {labs: new Set()};
+async function refreshAccess() {
+  const labs = new Set();
+  try {
+    const as = await API.listAssignments(); const g = myGroup(ME); const gl = g ? mpItem(g.mp)?.lab : '';
+    if (gl) labs.add(gl);
+    for (const a of as) { if (!targets(a, ME)) continue; const lab = a.group ? gl : catalogItem(a.taskId)?.link; if (lab && VIEWS[lab]) labs.add(lab); }
+  } catch {}
+  ACCESS = {labs}; return ACCESS;
+}
+const canOpen = id => isStaff(ME) || ACCESS.labs.has(id);
+const lockedHtml = () => `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Not open yet</span></div><h1>This page is not open for you</h1><p class="lede">Notes and labs open when your teacher allots the related assignment, micro project or course to you. Everything allotted to you is under My activities.</p><div class="row"><a class="btn primary" href="#home">Go to my activities</a></div></header></div>`;
 function subState(a, s) {
   if (s?.status === 'graded') return {k: 'graded', label: `Evaluated ${s.marks}/${a.maxMarks}`, chip: 'ok'};
   if (s?.status === 'returned') return {k: 'returned', label: 'Returned for revision', chip: 'bad'};
@@ -243,7 +257,7 @@ async function studentHome(main) {
       <div class="card stack"><span class="small muted">My micro-project group</span>${g ? `<h3>${esc(g.name)}</h3><p class="small">${esc(groupMpText(g, 110))}</p><div class="row"><a class="btn" href="#mygroup">Open my group</a></div>` : '<p class="small muted">Your teacher has not added you to a group yet. Micro-projects are done in groups formed by the teacher.</p>'}</div>
       <div class="card stack"><span class="small muted">My marksheet</span><h3>${got} / ${max} marks</h3><p class="small">Micro-project, assignments and online courses, with the marks your teacher has given.</p><div class="row"><a class="btn primary" href="#marksheet">View and print</a></div></div></div>
     ${sec('Allotted by your teachers', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(a.title)}</h3><div class="meta">${kindChip(a)}<span>${esc(KINDS[kindOf(a)].who)}</span><span>· Deadline ${esc(fmtDate(a.due))}${['todo', 'returned'].includes(st.k) ? ' (' + daysLeft(a.due) + ')' : ''}</span><span>· ${esc(String(a.maxMarks))} marks</span>${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span><a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${['todo', 'late'].includes(st.k) ? 'Submit' : st.k === 'returned' ? 'Revise' : 'View'}</a></div></div>`).join('')}</div>`
-      : `<div class="empty">No activities allotted to you yet. Meanwhile, explore the <a href="#library">learning library</a>.</div>`)}
+      : `<div class="empty">No activities allotted to you yet. They appear here when your teacher allots them.</div>`)}
   </div>`;
 }
 
@@ -547,8 +561,16 @@ function renderNav() {
   const link = (id, label, numTxt = '', tickable = false) => `<a class="navlink${cur === id || (id === 'home' && /^work-/.test(cur)) || (id === 'home' && /^review-/.test(cur)) || (id === 'groups' && /^group-/.test(cur)) || (id === 'students' && /^marksheet-/.test(cur)) ? ' active' : ''}" href="#${id}">${tickable ? `<span class="tick${isDone(id) ? ' on' : ''}">${isDone(id) ? '✓' : ''}</span>` : ''}<span>${esc(label)}</span>${numTxt ? `<span class="num">${numTxt}</span>` : ''}</a>`;
   const grp = g => TASKS.filter(t => t.g === g).map(t => link(t.id, t.nav, t.kind === 'Assignment' ? 'A' + t.num : t.kind === 'Micro project' ? 'MP' + t.num : '', true)).join('');
   const staff = isStaff(ME);
+  if (!staff) {
+    /* students: only their own work, and the notes and labs of what was allotted to them */
+    const labs = TASKS.filter(t => ACCESS.labs.has(t.id));
+    $('#side').innerHTML = `
+      <div class="navgroup"><div class="lbl">My work</div>${link('home', 'My activities') + link('mygroup', 'My group') + link('marksheet', 'My marksheet') + link('profile', 'My profile')}</div>
+      <div class="navgroup"><div class="lbl">Notes and labs for my activities</div>${labs.length ? labs.map(t => link(t.id, t.nav, '', true)).join('') : '<p class="small muted" style="padding:0 10px;margin:0">These appear when your teacher allots an assignment, micro project or course to you.</p>'}</div>`;
+    return;
+  }
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">${staff ? 'Teaching' : 'My work'}</div>${staff ? link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '') : link('home', 'My activities') + link('mygroup', 'My group') + link('marksheet', 'My marksheet')}${link('mplist', 'Micro-project list')}${link('profile', 'My profile')}</div>
+    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('mplist', 'Micro-project list')}${link('profile', 'My profile')}</div>
     <div class="navgroup"><div class="lbl">Learning library</div>${link('library', 'Course overview')}</div>
     <div class="navgroup"><div class="lbl">Assignments</div>${grp('Assignments')}</div>
     <div class="navgroup"><div class="lbl">Assignment bank</div>${link('bank', 'More practice, all COs', BANK.filter(b => isDone(b.id)).length + '/' + BANK.length)}</div>
@@ -584,10 +606,10 @@ async function route() {
   if (!ME || ME.incomplete) return;
   const id = (location.hash || '#home').slice(1); const main = $('#view');
   const sameView = main.dataset.view === id, sy = window.scrollY; main.dataset.view = id;
+  try { if (!groupsLoaded) await refreshGroups(); if (!isStaff(ME)) await refreshAccess(); } catch {}
   renderNav(); closeMenu();
   const staffOnly = ['assign', 'students'].includes(id) || id.startsWith('review-');
   try {
-    if (!groupsLoaded) await refreshGroups();
     if (await courseRoute(main, id)) { /* handled by course.js */ }
     else if (staffOnly && !isStaff(ME)) { main.innerHTML = `<div class="wrap"><div class="empty">This page is for teachers. <a href="#home">Go to my tasks</a></div></div>`; }
     else if (id === 'users' && ME.role !== 'admin') { main.innerHTML = `<div class="wrap"><div class="empty">Only the admin can manage roles.</div></div>`; }
@@ -598,6 +620,7 @@ async function route() {
     else if (id === 'profile') { await profileView(main); }
     else if (id.startsWith('work-')) { await workView(main, id.slice(5)); const a = main.querySelector('h1'); currentCtx = 'Working on the assigned task: ' + (a ? a.textContent : ''); }
     else if (id.startsWith('review-')) { currentCtx = 'Reviewing submissions'; await reviewView(main, id.slice(7)); }
+    else if (!isStaff(ME) && !canOpen(id)) { currentCtx = 'Student activities'; main.innerHTML = lockedHtml(); }
     else {
       const v = VIEWS[id] || VIEWS.library; const t = TASKS.find(x => x.id === id);
       main.innerHTML = v.html(t);
