@@ -13,6 +13,10 @@ service cloud.firestore {
     function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function isAdmin() { return hasProfile() && profile().role == 'admin'; }
     function isStaff() { return hasProfile() && profile().role in ['teacher', 'admin']; }
+    function groupDoc(gid) { return get(/databases/$(database)/documents/groups/$(gid)).data; }
+    function inGroup(gid) { return hasProfile() && gid is string && gid != '' && exists(/databases/$(database)/documents/groups/$(gid)) && request.auth.uid in groupDoc(gid).members; }
+    function noGrades() { return !('marks' in request.resource.data) && !('feedback' in request.resource.data); }
+    function sameGrades() { return request.resource.data.get('marks', null) == resource.data.get('marks', null) && request.resource.data.get('feedback', null) == resource.data.get('feedback', null); }
 
     // User profiles. Everyone registers as a student; only an admin can change roles.
     match /users/{uid} {
@@ -36,6 +40,37 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // The 15-week plan (meta/plan) and micro-project groups: everyone reads, staff write.
+    match /meta/{doc} {
+      allow read: if hasProfile();
+      allow write: if isStaff();
+    }
+    match /groups/{gid} {
+      allow read: if hasProfile();
+      allow write: if isStaff();
+    }
+
+    // Weekly micro-project progress: id = <groupId>_w<week>. Any group member writes it
+    // until a teacher approves it; only staff add remarks or approve.
+    match /progress/{pid} {
+      allow read: if isStaff() || (signedIn() && request.auth.uid in resource.data.members);
+      allow create: if inGroup(request.resource.data.groupId)
+        && request.resource.data.week is int && request.resource.data.week >= 1 && request.resource.data.week <= 15
+        && pid == request.resource.data.groupId + '_w' + string(request.resource.data.week)
+        && request.resource.data.members == groupDoc(request.resource.data.groupId).members
+        && request.resource.data.status == 'submitted'
+        && !('remark' in request.resource.data);
+      allow update: if isStaff()
+        || (inGroup(resource.data.groupId)
+            && resource.data.status != 'approved'
+            && request.resource.data.groupId == resource.data.groupId
+            && request.resource.data.week == resource.data.week
+            && request.resource.data.members == groupDoc(resource.data.groupId).members
+            && request.resource.data.status == 'submitted'
+            && request.resource.data.get('remark', null) == resource.data.get('remark', null));
+      allow delete: if isStaff();
+    }
+
     // Tasks assigned by teachers. Students with a profile can read them; only staff create them.
     match /assignments/{id} {
       allow read: if hasProfile();
@@ -43,26 +78,37 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || (isStaff() && resource.data.createdBy == request.auth.uid);
     }
 
-    // Submissions: id = <assignmentId>_<studentUid>.
-    // A student sees and writes only their own, cannot give themselves marks,
-    // and cannot change a submission once it is graded. Staff can read and grade all.
+    // Submissions. Individual work: id = <assignmentId>_<studentUid>, written by that student.
+    // Group work: id = <assignmentId>_<groupId>, written by any member of the group.
+    // Students never set marks or feedback, and cannot change work once it is graded.
     match /submissions/{id} {
-      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || isStaff());
+      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || request.auth.uid in resource.data.members || isStaff());
       allow create: if hasProfile()
-        && request.resource.data.studentId == request.auth.uid
-        && id == request.resource.data.assignmentId + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId))
         && request.resource.data.status == 'submitted'
-        && !('marks' in request.resource.data)
-        && !('feedback' in request.resource.data);
+        && noGrades()
+        && ((request.resource.data.get('groupId', '') == ''
+              && request.resource.data.studentId == request.auth.uid
+              && id == request.resource.data.assignmentId + '_' + request.auth.uid)
+          || (request.resource.data.get('groupId', '') != ''
+              && inGroup(request.resource.data.groupId)
+              && id == request.resource.data.assignmentId + '_' + request.resource.data.groupId
+              && request.resource.data.members == groupDoc(request.resource.data.groupId).members
+              && !('studentId' in request.resource.data)));
       allow update: if isStaff()
-        || (hasProfile() && resource.data.studentId == request.auth.uid
+        || (hasProfile()
             && resource.data.status != 'graded'
-            && request.resource.data.studentId == request.auth.uid
             && request.resource.data.assignmentId == resource.data.assignmentId
             && request.resource.data.status == 'submitted'
-            && request.resource.data.get('marks', null) == resource.data.get('marks', null)
-            && request.resource.data.get('feedback', null) == resource.data.get('feedback', null));
+            && sameGrades()
+            && ((resource.data.get('groupId', '') == ''
+                  && resource.data.studentId == request.auth.uid
+                  && request.resource.data.studentId == request.auth.uid)
+              || (resource.data.get('groupId', '') != ''
+                  && inGroup(resource.data.groupId)
+                  && request.resource.data.groupId == resource.data.groupId
+                  && request.resource.data.members == groupDoc(resource.data.groupId).members
+                  && !('studentId' in request.resource.data))));
       allow delete: if isStaff();
     }
   }

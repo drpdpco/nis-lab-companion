@@ -48,3 +48,24 @@ tr.sel td{background:var(--accent-soft)}
 .empty{padding:28px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:var(--r)}
 .inline-confirm{display:inline-flex;gap:6px;align-items:center}
 .req::after{content:" *";color:var(--bad)}
+
+/* 15-week plan */
+.weeks{display:flex;flex-direction:column;gap:12px}
+.weekcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:8px;scroll-margin-top:calc(var(--topbar) + 16px)}
+.weekcard.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.weekcard.past{opacity:.85}
+.wkhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+@media (max-width:560px){.wkhead{grid-template-columns:auto minmax(0,1fr)}.wkhead>.row{grid-column:1/-1}}
+.wknum{font-family:var(--f-display);font-weight:700;font-size:1.1rem;width:44px;height:44px;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}
+.weekcard.now .wknum{background:var(--accent);color:var(--on-accent)}
+.milestone{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--bg);border-radius:6px;padding:8px 10px}
+.wkstrip{display:inline-grid;grid-template-columns:repeat(15,9px);gap:2px;vertical-align:middle}
+.wkstrip i{height:12px;border-radius:2px;background:var(--sunk);border:1px solid var(--line)}
+.wkstrip i.a{background:var(--ok);border-color:var(--ok)}
+.wkstrip i.s{background:var(--key);border-color:var(--key)}
+.wkstrip i.r{background:var(--bad);border-color:var(--bad)}
+.wkstrip i.now{outline:2px solid var(--accent);outline-offset:1px}
+tr.nowrow td:first-child{color:var(--accent);font-weight:700}
+.wkedit legend{font-family:var(--f-display);font-weight:600;padding:0 6px}
+fieldset.card{margin:0}
+.sticky-actions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
