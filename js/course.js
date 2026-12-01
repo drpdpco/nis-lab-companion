@@ -39,9 +39,9 @@ const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ?
 
 /* Three kinds of activity the teacher allots. */
 const KINDS = {
-  microproject: {label: 'Micro-project', who: 'Group activity', code: 'MP', marks: 25, title: 'Micro-project', task: 'Submit your group\'s micro-project: the report, the program or demonstration, and your GitHub repository link. Each group works on the micro project allotted to it.'},
-  assignment: {label: 'Assignment', who: 'Individual activity', code: 'A', marks: 10, title: '', task: ''},
-  course: {label: 'Online course', who: 'Individual activity', code: 'C', marks: 10, title: 'Online course related to Network and Information Security', task: 'Complete any course related to Network and Information Security on Infosys Springboard, NPTEL/SWAYAM or a similar platform. Submit the course name, platform, completion date and a link to your certificate.'}
+  microproject: {label: 'Micro-project', who: 'Group activity', code: 'MP', marks: 20, title: 'Micro-project', task: 'Submit your group\'s micro-project: the report, the program or demonstration, and your GitHub repository link. Each group works on the micro project allotted to it.'},
+  assignment: {label: 'Assignment', who: 'Individual activity', code: 'A', marks: 15, title: '', task: ''},
+  course: {label: 'Online course', who: 'Individual activity', code: 'C', marks: 15, title: 'Online course related to Network and Information Security', task: 'Complete any course related to Network and Information Security on Infosys Springboard, NPTEL/SWAYAM or a similar platform. Submit the course name, platform, completion date and a link to your certificate.'}
 };
 const kindOf = a => a.kind || (a.group ? 'microproject' : a.taskId === 'courses' ? 'course' : 'assignment');
 const kindChip = a => `<span class="chip kind-${kindOf(a)}">${esc(KINDS[kindOf(a)].label)}</span>`;
@@ -250,7 +250,7 @@ async function catalogView(main) {
     $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
     $$('[data-allotmp]').forEach(b => b.onclick = () => { newGroupMp = b.dataset.allotmp; location.hash = '#groups'; });
     if (!admin) return;
-    const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: kind === 'microproject' ? 25 : 10, lab: '', attachments: [], links: []});
+    const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: KINDS[kind].marks, lab: '', attachments: [], links: []});
     $('#ceAddA').onclick = () => { editing = blank('assignment'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
     $('#ceAddM').onclick = () => { editing = blank('microproject'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
     $$('[data-cedit]').forEach(b => b.onclick = () => { const i = CATALOG_ITEMS.find(x => x.id === b.dataset.cedit); editing = {...i, attachments: [...(i.attachments || [])], links: [...(i.links || [])]}; removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
@@ -296,8 +296,21 @@ function marksheetFor(u, as, subs) {
   const by = k => items.filter(i => i.kind === k);
   const sum = list => ({count: list.length, submitted: list.filter(i => i.s && i.s.status !== 'returned').length, graded: list.filter(i => i.graded).length, max: list.reduce((n, i) => n + i.max, 0), got: list.reduce((n, i) => n + (i.graded ? i.marks : 0), 0)});
   const tools = {}; items.forEach(i => (i.s?.aiTools || []).forEach(t => tools[t] = (tools[t] || 0) + 1));
-  return {u, g, items, mp: by('microproject'), asg: by('assignment'), crs: by('course'), totals: {microproject: sum(by('microproject')), assignment: sum(by('assignment')), course: sum(by('course')), all: sum(items)}, tools};
+  const totals = {microproject: sum(by('microproject')), assignment: sum(by('assignment')), course: sum(by('course')), all: sum(items)};
+  return {u, g, items, mp: by('microproject'), asg: by('assignment'), crs: by('course'), totals, conv: convert(totals), tools};
 }
+/* SLA marks scheme: micro-project 20 + assignments 15 + online course 15 = 50, converted to out of 25.
+   Each category is scaled: marks obtained ÷ maximum marks of the activities allotted in it × its weight
+   (so five assignments of 15 each together count for 15). Not-yet-evaluated work counts 0. */
+const SCHEME = {microproject: 20, assignment: 15, course: 15}, SCHEME_TOTAL = 50, FINAL_OUT_OF = 25;
+const r2 = n => Math.round(n * 100 + 1e-9) / 100;
+function convert(T) {
+  const c = {}; let t = 0;
+  for (const k of Object.keys(SCHEME)) { c[k] = T[k].max ? r2(T[k].got / T[k].max * SCHEME[k]) : 0; t += c[k]; }
+  c.total = r2(t); c.finalExact = r2(t / SCHEME_TOTAL * FINAL_OUT_OF); c.final = Math.round(t / SCHEME_TOTAL * FINAL_OUT_OF + 1e-9);
+  return c;
+}
+const schemeText = `Micro-project ${SCHEME.microproject} + Assignments ${SCHEME.assignment} + Online course ${SCHEME.course} = ${SCHEME_TOTAL}, converted to out of ${FINAL_OUT_OF}`;
 const statusWord = i => i.graded ? 'Evaluated' : i.s?.status === 'returned' ? 'Returned' : i.s?.status === 'submitted' || i.s?.status === 'graded' ? 'Submitted' : (i.a.due && i.a.due < today() ? 'Not submitted' : 'Pending');
 const marksCell = i => i.graded ? `${i.marks}/${i.max}` : `-/${i.max}`;
 /* micro-project parts for one student: sessions attended, attendance marks, submission marks */
@@ -322,12 +335,15 @@ async function marksheetView(main, uid) {
     <header class="vhead"><div class="eyebrow">${uid ? '<a href="#students">Students and marksheets</a><span>›</span>' : '<span>My marksheet</span>'}${roleChip('student')}</div><h1>${esc(u.name || '')}</h1>
       <p class="lede">${u.roll ? 'Roll ' + esc(u.roll) + ' · ' : ''}${u.batch ? 'Batch ' + esc(u.batch) + ' · ' : ''}${M.g ? esc(M.g.name) : 'Not in a group'}</p>
       <div class="row"><button class="btn primary" id="msPrint">Print marksheet</button><button class="btn" id="msPdf">Download PDF</button></div></header>
-    <div class="stats"><div class="stat"><b>${T.all.got}/${T.all.max}</b><span>Total marks</span></div><div class="stat"><b>${pct(T.all) ?? '—'}${pct(T.all) !== null ? '%' : ''}</b><span>Percentage</span></div><div class="stat"><b>${T.all.submitted}/${T.all.count}</b><span>Activities submitted</span></div><div class="stat"><b>${T.all.submitted - T.all.graded}</b><span>Awaiting evaluation</span></div></div>
+    <div class="stats"><div class="stat"><b>${M.conv.final}/${FINAL_OUT_OF}</b><span>Final marks</span></div><div class="stat"><b>${M.conv.total}/${SCHEME_TOTAL}</b><span>Total before conversion</span></div><div class="stat"><b>${T.all.submitted}/${T.all.count}</b><span>Activities submitted</span></div><div class="stat"><b>${T.all.submitted - T.all.graded}</b><span>Awaiting evaluation</span></div></div>
     ${sec('Group activity', 'Micro-project', `${M.g ? `<p class="small">${esc(M.g.name)} · ${esc(groupMpText(M.g, 140))}</p>` : ''}${tbl(M.mp, ['Activity', 'Deadline', 'Status', 'AI used', 'Sessions attended', 'Attendance Marks', 'Submission Marks', 'Total Marks'], i => { const [ses, am, sm] = mpParts(i); return `<tr><td>${esc(i.a.title)}</td><td class="small">${esc(fmtDate(i.a.due))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="small">${esc(ses)}</td><td class="num">${esc(am)}</td><td class="num">${esc(sm)}</td><td class="num"><b>${marksCell(i)}</b></td></tr>`; })}
       <p class="small muted">The micro project is a group activity, but each member is marked individually: marks for the practical sessions attended plus the marks for their part in the group's submission.</p>`)}
     ${sec('Individual activity', 'Assignments', tbl(M.asg, ['Assignment', 'COs', 'Deadline', 'Status', 'AI used', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td>${coChips(i.a.co)}</td><td class="small">${esc(fmtDate(i.a.due))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="num">${marksCell(i)}</td></tr>`))}
     ${sec('Individual activity', 'Online courses', tbl(M.crs, ['Activity', 'Course and platform', 'Certificate', 'Status', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td class="small">${i.s ? esc((i.s.courseName || '') + (i.s.platform ? ' · ' + i.s.platform : '')) : '—'}</td><td class="small">${i.s && safeUrl(i.s.certUrl) ? `<a href="${esc(safeUrl(i.s.certUrl))}" target="_blank" rel="noopener noreferrer">View</a>` : esc(i.s?.certId || '—')}</td><td>${st(i)}</td><td class="num">${marksCell(i)}</td></tr>`))}
-    ${sec('Summary', 'Marks by category', `<div class="tw"><table class="t"><thead><tr><th>Category</th><th class="num">Activities</th><th class="num">Evaluated</th><th class="num">Maximum</th><th class="num">Obtained</th></tr></thead><tbody>${['microproject', 'assignment', 'course'].map(k => `<tr><td>${KINDS[k].label} <span class="small muted">(${KINDS[k].who.toLowerCase()})</span></td><td class="num">${T[k].count}</td><td class="num">${T[k].graded}</td><td class="num">${T[k].max}</td><td class="num">${T[k].got}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${T.all.count}</b></td><td class="num"><b>${T.all.graded}</b></td><td class="num"><b>${T.all.max}</b></td><td class="num"><b>${T.all.got}</b></td></tr></tbody></table></div>
+    ${sec('Summary', 'Marks by category', `<div class="tw"><table class="t"><thead><tr><th>Category</th><th class="num">Activities</th><th class="num">Evaluated</th><th class="num">Marks obtained</th><th class="num">Converted marks</th></tr></thead><tbody>${['microproject', 'assignment', 'course'].map(k => `<tr><td>${KINDS[k].label} <span class="small muted">(${KINDS[k].who.toLowerCase()})</span></td><td class="num">${T[k].count}</td><td class="num">${T[k].graded}</td><td class="num">${T[k].count ? `${T[k].got}/${T[k].max}` : '—'}</td><td class="num">${M.conv[k]}/${SCHEME[k]}</td></tr>`).join('')}
+        <tr><td colspan="4"><b>Total</b></td><td class="num"><b>${M.conv.total}/${SCHEME_TOTAL}</b></td></tr>
+        <tr><td colspan="4"><b>Final marks</b> <span class="small muted">(total ÷ ${SCHEME_TOTAL / FINAL_OUT_OF}, rounded)</span></td><td class="num"><b>${M.conv.final}/${FINAL_OUT_OF}</b></td></tr></tbody></table></div>
+      <p class="small muted">${esc(schemeText)}. Each category is scaled from the marks of all activities allotted in it, so several assignments together count for ${SCHEME.assignment}. Work not yet evaluated counts 0 until marks are given.</p>
       <p class="small muted">AI tools declared in submissions: ${Object.keys(M.tools).length ? esc(Object.entries(M.tools).map(([t, n]) => t + ' (' + n + ')').join(', ')) : 'none'}.</p>`)}
   </div>`;
   $('#msPrint').onclick = () => marksheetPDF('student', [u], 'print', D);
@@ -392,12 +408,13 @@ function studentSheet(doc, M) {
   y = pdfSection(doc, y, 'C. Online courses (individual activity)');
   y = pdfTable(doc, y, ['#', 'Activity', 'Course and platform', 'Completed', 'Certificate', 'Status', 'Marks'], M.crs.map((i, n) => [n + 1, clip(i.a.title, 60), i.s ? clip((i.s.courseName || '') + (i.s.platform ? ' (' + i.s.platform + ')' : ''), 70) : '-', i.s?.completedOn ? fmtDate(i.s.completedOn) : '-', i.s ? clip(i.s.certId || (i.s.certUrl ? 'Link submitted' : '-'), 30) : '-', statusWord(i), marksCell(i)]), {0: {cellWidth: 7}, 3: {cellWidth: 22}, 4: {cellWidth: 26}, 5: {cellWidth: 20}, 6: {cellWidth: 15, halign: 'right'}});
   y = pdfSection(doc, y, 'D. Summary');
-  const row = k => [KINDS[k].label + ' (' + KINDS[k].who.toLowerCase() + ')', T[k].count, T[k].graded, T[k].max, T[k].got];
-  y = pdfTable(doc, y, ['Category', 'Activities', 'Evaluated', 'Maximum marks', 'Marks obtained'], [row('microproject'), row('assignment'), row('course'), [{content: 'Total', styles: {fontStyle: 'bold'}}, {content: String(T.all.count), styles: {fontStyle: 'bold'}}, {content: String(T.all.graded), styles: {fontStyle: 'bold'}}, {content: String(T.all.max), styles: {fontStyle: 'bold'}}, {content: String(T.all.got), styles: {fontStyle: 'bold'}}]], {1: {halign: 'right'}, 2: {halign: 'right'}, 3: {halign: 'right'}, 4: {halign: 'right'}});
-  doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.text(PDFX(`Percentage: ${pct(T.all) !== null ? pct(T.all) + '%' : '-'}   (marks obtained out of maximum marks of all allotted activities)`), 14, y + 3); doc.setFont('helvetica', 'normal');
+  const C = M.conv, B = s => ({content: String(s), styles: {fontStyle: 'bold'}});
+  const row = k => [KINDS[k].label + ' (' + KINDS[k].who.toLowerCase() + ')', T[k].count, T[k].graded, T[k].count ? `${T[k].got}/${T[k].max}` : '-', `${C[k]}/${SCHEME[k]}`];
+  y = pdfTable(doc, y, ['Category', 'Activities', 'Evaluated', 'Marks obtained', 'Converted marks'], [row('microproject'), row('assignment'), row('course'), [B('Total'), '', '', '', B(`${C.total}/${SCHEME_TOTAL}`)], [B(`Final marks (total / ${SCHEME_TOTAL / FINAL_OUT_OF}, rounded)`), '', '', '', B(`${C.final}/${FINAL_OUT_OF}`)]], {1: {halign: 'right'}, 2: {halign: 'right'}, 3: {halign: 'right'}, 4: {halign: 'right'}});
+  doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.text(PDFX(`Final marks: ${C.final} out of ${FINAL_OUT_OF}`), 14, y + 3); doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5); doc.setTextColor(90);
   const toolsTxt = Object.keys(M.tools).length ? Object.entries(M.tools).map(([t, n]) => `${t} (${n})`).join(', ') : 'No AI tools declared';
-  doc.text(doc.splitTextToSize(PDFX(`AI declaration: ${toolsTxt}. Students declare the AI tools they used, and how, in each submission. Micro-project marks are individual: marks for practical sessions attended plus marks for the student's part in the group submission. '-' in marks means not yet evaluated.`), 182), 14, y + 9);
+  doc.text(doc.splitTextToSize(PDFX(`Marks scheme: ${schemeText}. AI declaration: ${toolsTxt}. Students declare the AI tools they used, and how, in each submission. Micro-project marks are individual: marks for practical sessions attended plus marks for the student's part in the group submission. Each category is scaled from all activities allotted in it; '-' means not yet evaluated and counts 0.`), 182), 14, y + 9);
   doc.setTextColor(20);
   pdfSignatures(doc, y + 18, ['Student', 'Subject teacher', 'Head of Department']);
 }
@@ -407,15 +424,16 @@ function classSheet(doc, studs, D) {
   const order = ['microproject', 'assignment', 'course'];
   const acts = D.as.filter(a => studs.some(u => targets(a, u))).sort((x, z) => order.indexOf(kindOf(x)) - order.indexOf(kindOf(z)) || String(x.due).localeCompare(String(z.due)));
   const cnt = {}; const codes = acts.map(a => { const k = kindOf(a); cnt[k] = (cnt[k] || 0) + 1; return KINDS[k].code + cnt[k]; });
-  const head = ['Sr', 'Roll', 'Name', 'Group', ...acts.map((a, i) => codes[i] + ' (' + a.maxMarks + ')'), 'Total', '%'];
-  const body = studs.map((u, n) => { const M = marksheetFor(u, D.as, D.subs); return [n + 1, u.roll || '', clip(u.name, 28), clip(M.g?.name || '-', 32), ...acts.map(a => { const i = M.items.find(x => x.a.id === a.id); if (!i) return 'NA'; return i.graded ? String(i.marks) : i.s?.status === 'returned' ? 'R' : i.s ? 'S' : (a.due && a.due < today() ? 'NS' : '-'); }), `${M.totals.all.got}/${M.totals.all.max}`, pct(M.totals.all) !== null ? String(pct(M.totals.all)) : '-']; });
-  const cs = {0: {cellWidth: 8}, 1: {cellWidth: 12}};
-  acts.forEach((a, i) => { cs[4 + i] = {halign: 'center'}; }); cs[4 + acts.length] = {halign: 'right', fontStyle: 'bold'}; cs[5 + acts.length] = {halign: 'right'};
+  const head = ['Sr', 'Roll', 'Name', 'Group', ...acts.map((a, i) => codes[i] + ' (' + a.maxMarks + ')'), `MP (${SCHEME.microproject})`, `Asg (${SCHEME.assignment})`, `Course (${SCHEME.course})`, `Total (${SCHEME_TOTAL})`, `Final (${FINAL_OUT_OF})`];
+  const body = studs.map((u, n) => { const M = marksheetFor(u, D.as, D.subs), C = M.conv; return [n + 1, u.roll || '', clip(u.name, 28), clip(M.g?.name || '-', 32), ...acts.map(a => { const i = M.items.find(x => x.a.id === a.id); if (!i) return 'NA'; return i.graded ? String(i.marks) : i.s?.status === 'returned' ? 'R' : i.s ? 'S' : (a.due && a.due < today() ? 'NS' : '-'); }), String(C.microproject), String(C.assignment), String(C.course), String(C.total), String(C.final)]; });
+  const cs = {0: {cellWidth: 8}, 1: {cellWidth: 12}}, e = 4 + acts.length;
+  acts.forEach((a, i) => { cs[4 + i] = {halign: 'center'}; }); for (let k = 0; k < 4; k++) cs[e + k] = {halign: 'right'}; cs[e + 4] = {halign: 'right', fontStyle: 'bold'};
   y = pdfTable(doc, y, head, body, cs, {styles: {...TBL.styles, fontSize: acts.length > 10 ? 7 : 8}});
   y = pdfSection(doc, y, 'Activity codes');
   y = pdfTable(doc, y, ['Code', 'Activity', 'Type', 'Deadline', 'Max'], acts.map((a, i) => [codes[i], clip(a.title, 110), KINDS[kindOf(a)].label + ' (' + KINDS[kindOf(a)].who.toLowerCase() + ')', fmtDate(a.due), a.maxMarks]), {0: {cellWidth: 14}, 3: {cellWidth: 26}, 4: {cellWidth: 14, halign: 'right'}});
-  doc.setFontSize(8.5); doc.setTextColor(90); doc.text(PDFX('Key: number = marks obtained; S = submitted, not yet evaluated; R = returned for revision; NS = not submitted after deadline; - = pending; NA = not allotted.'), 14, y + 3); doc.setTextColor(20);
-  pdfSignatures(doc, y + 8, ['Subject teacher', 'Head of Department']);
+  doc.setFontSize(8.5); doc.setTextColor(90); doc.text(PDFX('Key: number = marks obtained; S = submitted, not yet evaluated; R = returned for revision; NS = not submitted after deadline; - = pending; NA = not allotted.'), 14, y + 3);
+  doc.text(PDFX(`Marks scheme: ${schemeText}. Each category is scaled from all activities allotted in it; work not yet evaluated counts 0.`), 14, y + 8); doc.setTextColor(20);
+  pdfSignatures(doc, y + 13,['Subject teacher', 'Head of Department']);
 }
 
 /* ---------- routes provided by this module ---------- */
