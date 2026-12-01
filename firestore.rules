@@ -51,8 +51,18 @@ service cloud.firestore {
     match /assignments/{id} {
       allow read: if hasProfile();
       allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isAdmin() || (isStaff() && resource.data.createdBy == request.auth.uid);
-      allow delete: if isStaff();
+      allow update, delete: if isStaff();
+    }
+
+    // Files teachers upload for activities, stored in 700 KB pieces (fileChunks).
+    // Everyone with a profile can download them; only staff upload or delete.
+    match /files/{fid} {
+      allow read: if hasProfile();
+      allow create, update, delete: if isStaff();
+    }
+    match /fileChunks/{cid} {
+      allow read: if hasProfile();
+      allow create, update, delete: if isStaff();
     }
 
     // Submissions. Assignments and courses: id = <assignmentId>_<studentUid>, written by that student.

@@ -66,3 +66,7 @@ fieldset.card{margin:0}
 .btn.del:hover{background:var(--bad-soft)}
 .btn.del.danger{background:var(--bad);color:var(--surface)}
 .actrow{margin-top:6px;gap:6px}
+.attlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.attlist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.attname{font-weight:500;word-break:break-word}
+@media (max-width:560px){.attlist li{grid-template-columns:minmax(0,1fr)}}
