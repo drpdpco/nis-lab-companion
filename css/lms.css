@@ -62,3 +62,7 @@ fieldset.card{margin:0}
 .aibox{background:var(--bg)}
 .aibox legend{font-weight:600;font-size:.85rem;padding:0 6px}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+.btn.del{color:var(--bad);border-color:var(--bad);background:var(--surface)}
+.btn.del:hover{background:var(--bad-soft)}
+.btn.del.danger{background:var(--bad);color:var(--surface)}
+.actrow{margin-top:6px;gap:6px}
