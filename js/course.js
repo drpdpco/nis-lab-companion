@@ -24,8 +24,17 @@ const MP_LIST = [
   {n: 19, co: ['CO3'], lab: 'mp-twotech', title: 'Implement Rail Fence encryption technique to perform encryption of text using C.'},
   {n: 20, co: ['CO3'], lab: '', title: 'Implement Vernam cipher encryption technique to perform encryption of text using C.'}
 ];
-const mpItem = n => MP_LIST.find(m => m.n === +n);
-const mpShort = (n, len = 70) => { const m = mpItem(n); return m ? 'MP ' + m.n + ': ' + (m.title.length > len ? m.title.slice(0, len) + '…' : m.title) : 'Not allotted'; };
+/* The admin's list of assignments and micro projects (Firestore "catalog"), cached after sign-in. */
+let CATALOG_ITEMS = [], catalogLoaded = false;
+async function refreshCatalog() { try { CATALOG_ITEMS = (await API.listCatalog()).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || (+a.no || 0) - (+b.no || 0) || String(a.title).localeCompare(String(b.title))); } catch { CATALOG_ITEMS = []; } catalogLoaded = true; return CATALOG_ITEMS; }
+const mpId = x => typeof x === 'number' || /^\d+$/.test(String(x)) ? 'mp-' + String(x).padStart(2, '0') : String(x || '');
+/* a micro project by list id (or the old number): the admin's entry, else the built-in list */
+const mpItem = x => { if (!x || x === 'custom') return null; const id = mpId(x); const c = CATALOG_ITEMS.find(i => i.id === id && i.kind === 'microproject'); if (c) return {...c, n: c.no, co: c.co || [], lab: c.lab || ''}; const m = MP_LIST.find(m => mpId(m.n) === id); return m ? {...m, id, no: m.n, attachments: [], links: []} : null; };
+const mpShort = (x, len = 70) => { const m = mpItem(x); return m ? 'MP ' + (m.no ?? '') + ': ' + (m.title.length > len ? m.title.slice(0, len) + '…' : m.title) : 'Not allotted'; };
+const BUILTIN_LIST = () => [
+  ...TASKS.filter(t => t.g === 'Assignments').map((t, i) => ['asg-' + t.id, {kind: 'assignment', no: i + 1, title: t.title, description: t.task, co: t.co, marks: 10, lab: t.id}]),
+  ...BANK.map((b, i) => ['asg-' + b.id, {kind: 'assignment', no: 8 + i, title: b.t.length > 100 ? b.t.slice(0, 97) + '…' : b.t, description: b.t, co: [b.co], marks: 10, lab: ''}]),
+  ...MP_LIST.map(m => [mpId(m.n), {kind: 'microproject', no: m.n, title: m.title, description: '', co: m.co, marks: 25, lab: m.lab}])];
 const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ? (g.mpTitle || 'Custom micro project') : mpShort(g.mp, len);
 
 /* Three kinds of activity the teacher allots. */
@@ -55,31 +64,36 @@ async function groupDetail(main, g, staff) {
   main.innerHTML = `<div class="wrap">
     <header class="vhead"><div class="eyebrow">${staff ? '<a href="#groups">Groups</a><span>›</span>' : '<span>My group</span>'}${mp ? coChips(mp.co) : ''}<span class="chip">${esc(g.batch || 'No batch')}</span></div>
       <h1>${esc(g.name)}</h1>
-      <p class="task">${mp ? `<b>Micro project ${mp.n}:</b> ${esc(mp.title)}` : esc(g.mp === 'custom' ? (g.mpTitle || '') : 'Micro project not allotted yet.')}</p>
+      <p class="task">${mp ? `<b>Micro project ${esc(String(mp.no ?? ''))}:</b> ${esc(mp.title)}` : esc(g.mp === 'custom' ? (g.mpTitle || '') : 'Micro project not allotted yet.')}</p>
+      ${mp?.description ? `<p class="lede" style="white-space:pre-wrap">${esc(mp.description)}</p>` : ''}
       <div class="row small muted"><span>Guide: <b>${esc(g.guideName || '—')}</b></span></div>
       <div class="row">${mp?.lab ? `<a class="btn" href="#${esc(mp.lab)}">Open the related lab and notes</a>` : ''}${staff ? '<button class="btn" id="gdEdit">Edit group</button>' : ''}</div></header>
+    ${mp ? attachmentsHtml(mp, false, 'Micro-project files from the list') : ''}
     ${sec('Members', 'Group members', `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th>${staff ? '<th></th>' : ''}</tr></thead><tbody>${(g.memberInfo || []).map(m => `<tr><td class="mono">${esc(m.roll || '')}</td><td>${esc(m.name || '')}${m.uid === ME.uid ? ' <span class="small muted">(you)</span>' : ''}</td>${staff ? `<td><a class="btn sm" href="#marksheet-${esc(m.uid)}">Marksheet</a></td>` : ''}</tr>`).join('')}</tbody></table></div>`)}
     ${sec('Group activity', 'Micro-project submissions', mine.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Deadline</th><th>Status</th><th class="num">Marks</th><th></th></tr></thead><tbody>${mine.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s); return `<tr><td>${esc(a.title)}</td><td class="small">${esc(fmtDate(a.due))}</td><td><span class="chip ${st.chip}">${esc(st.label)}</span>${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="num">${s?.status === 'graded' ? esc(s.marks + '/' + a.maxMarks) : '—'}</td><td><a class="btn sm" href="#${staff ? 'review-' : 'work-'}${esc(a.id)}"${staff ? ` data-pickg="${esc(g.id)}"` : ''}>${staff ? 'Review' : 'Open'}</a></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No micro-project activity allotted to this group yet.</div>')}
   </div>`;
   $$('[data-pickg]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pickg; }));
+  if (mp) wireAttachments(mp, false);
   if (staff) $('#gdEdit').onclick = () => { editGroupId = g.id; location.hash = '#groups'; };
 }
 
 /* ---------- Groups: teacher forms groups and allots micro projects ---------- */
-let editGroupId = null;
+let editGroupId = null, newGroupMp = null;
 async function groupsView(main) {
-  loading(main, 'groups'); await refreshGroups();
+  loading(main, 'groups'); await refreshGroups(); await refreshCatalog();
+  const MPS = CATALOG_ITEMS.filter(i => i.kind === 'microproject');
   const [users, as, subs] = await Promise.all([API.listUsers(), API.listAssignments(), API.listSubmissions()]);
   const studs = users.filter(u => u.role === 'student').sort(byRoll); const staffUsers = users.filter(u => isStaff(u));
   const batches = [...new Set([...studs.map(s => (s.batch || '').trim()), ...GROUPS.map(g => (g.batch || '').trim())].filter(Boolean))].sort();
   const fb = store.get('groupBatch', ''); const shown = GROUPS.filter(g => !fb || (g.batch || '').trim() === fb);
   const ungrouped = studs.filter(s => (!fb || (s.batch || '').trim() === fb) && !GROUPS.some(g => (g.members || []).includes(s.uid)));
-  let editing = GROUPS.find(g => g.id === editGroupId) ? {...GROUPS.find(g => g.id === editGroupId)} : null; editGroupId = null;
+  let editing = GROUPS.find(g => g.id === editGroupId) ? {...GROUPS.find(g => g.id === editGroupId)} : newGroupMp ? {id: null, name: 'Group ' + (GROUPS.length + 1), batch: fb, members: [], mp: newGroupMp, mpTitle: '', guide: ME.uid} : null; editGroupId = null; newGroupMp = null;
   const mpStatus = g => { const ts = as.filter(a => a.group && groupTargeted(a, g)); if (!ts.length) return '<span class="muted small">No activity allotted</span>'; return ts.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s); return `<span class="chip ${st.chip}" title="${esc(a.title)}">${esc(s?.status === 'graded' ? s.marks + '/' + a.maxMarks : st.label)}</span>`; }).join(' '); };
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Teaching</span><span>›</span><span>Groups</span></div><h1>Groups and micro projects</h1>
-      <p class="lede">Form the micro-project groups and allot one of the ${MP_LIST.length} micro projects to each group. Then allot a micro-project activity with a deadline from <a href="#assign">Allot an activity</a>; each group submits once.</p>
-      <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="gbBatch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label><button class="btn primary" id="gbNew">New group</button><a class="btn ghost" href="#mplist">Micro-project list</a></div>
+      <p class="lede">Form the micro-project groups and allot each group one micro project from the admin's list (${MPS.length} micro projects). Then allot a micro-project activity with a deadline from <a href="#assign">Allot an activity</a>; each group submits once.</p>
+      <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="gbBatch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label><button class="btn primary" id="gbNew">New group</button><a class="btn ghost" href="#catalog">Assignment and micro-project list</a></div>
+      ${!MPS.length ? `<div class="verdict idle">The micro-project list is empty. ${ME.role === 'admin' ? 'Add micro projects under <a href="#catalog">Assignment and micro-project list</a>.' : 'The admin uploads it under Assignment and micro-project list.'}</div>` : ''}
       ${ungrouped.length ? `<div class="verdict idle">${ungrouped.length} student${ungrouped.length === 1 ? ' is' : 's are'} not in a group yet${fb ? ' in ' + esc(fb) : ''}: ${esc(ungrouped.slice(0, 8).map(s => (s.roll ? s.roll + ' ' : '') + s.name).join(', '))}${ungrouped.length > 8 ? '…' : ''}</div>` : ''}</header>
       ${editing ? editorHtml() : ''}
       ${shown.length ? `<div class="tw"><table class="t"><thead><tr><th>Group</th><th>Batch</th><th>Members</th><th>Micro project</th><th>Submission</th><th></th></tr></thead><tbody>${shown.map(g => `<tr><td><b>${esc(g.name)}</b><br><span class="small muted">Guide: ${esc(g.guideName || '—')}</span></td><td>${esc(g.batch || '')}</td><td class="small">${esc((g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '))}</td><td class="small">${esc(groupMpText(g, 60))}</td><td>${mpStatus(g)}</td>
@@ -97,7 +111,7 @@ async function groupsView(main) {
   const editorHtml = () => { const eb = (editing.batch || '').trim(); const pool = studs.filter(s => !eb || (s.batch || '').trim() === eb || editing.members.includes(s.uid));
     return `<form class="card stack" id="geForm" novalidate><h2>${editing.id ? 'Edit group' : 'New group'}</h2>
       <div class="grid3"><label class="f"><span class="req">Group name</span><input type="text" id="geName" value="${esc(editing.name)}" maxlength="60"></label><label class="f">Batch<input type="text" id="geBatch" list="geBatches" value="${esc(editing.batch || '')}" placeholder="e.g. CO5I-A"><datalist id="geBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label><label class="f">Guide<select id="geGuide">${staffUsers.map(u => `<option value="${esc(u.uid)}"${u.uid === editing.guide ? ' selected' : ''}>${esc(u.name || u.email)}</option>`).join('')}</select></label></div>
-      <label class="f">Micro project allotted<select id="geMp"><option value="">Not allotted yet</option>${MP_LIST.map(m => `<option value="${m.n}"${+editing.mp === m.n ? ' selected' : ''}>${esc(mpShort(m.n, 95))}${GROUPS.some(g => g.id !== editing.id && +g.mp === m.n) ? ' (already allotted)' : ''}</option>`).join('')}<option value="custom"${editing.mp === 'custom' ? ' selected' : ''}>Other (type below)</option></select></label>
+      <label class="f">Micro project allotted<select id="geMp"><option value="">Not allotted yet</option>${MPS.map(m => `<option value="${esc(m.id)}"${mpId(editing.mp) === m.id ? ' selected' : ''}>${esc(mpShort(m.id, 95))}${GROUPS.some(g => g.id !== editing.id && mpId(g.mp) === m.id) ? ' (already allotted)' : ''}</option>`).join('')}<option value="custom"${editing.mp === 'custom' ? ' selected' : ''}>Other (type below)</option></select></label>
       <label class="f" id="geCustomBox" ${editing.mp === 'custom' ? '' : 'hidden'}>Custom micro-project title<input type="text" id="geCustom" value="${esc(editing.mpTitle || '')}" maxlength="300"></label>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)"><span class="req">Members</span> (${eb ? 'students in batch ' + esc(eb) : 'all students; type a batch above to narrow the list'})</span>
         <div class="card" style="max-height:240px;overflow:auto;padding:10px">${pool.length ? pool.map(s => { const o = inOther(s.uid); return `<label class="row small" style="padding:3px 0"><input type="checkbox" data-mem="${esc(s.uid)}" ${editing.members.includes(s.uid) ? 'checked' : ''} ${o ? 'disabled' : ''}> ${esc(s.roll ? s.roll + ' · ' : '')}${esc(s.name)} <span class="muted">${esc(s.batch || '')}${o ? ' · in ' + esc(o.name) : ''}</span></label>`; }).join('') : '<span class="small muted">No students found for this batch.</span>'}</div></div>
@@ -115,7 +129,7 @@ async function groupsView(main) {
       if (editing.mp === 'custom' && !editing.mpTitle.trim()) return fail('Type the custom micro-project title.');
       const info = editing.members.map(uid => { const s = studs.find(x => x.uid === uid) || {}; return {uid, name: s.name || '', roll: s.roll || ''}; });
       const guide = staffUsers.find(u => u.uid === editing.guide);
-      const data = {name: editing.name.trim(), batch: editing.batch.trim(), members: editing.members, memberInfo: info, mp: editing.mp === 'custom' ? 'custom' : (editing.mp ? +editing.mp : ''), mpTitle: editing.mp === 'custom' ? editing.mpTitle.trim() : '', guide: editing.guide || '', guideName: guide ? (guide.name || guide.email) : '', updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
+      const data = {name: editing.name.trim(), batch: editing.batch.trim(), members: editing.members, memberInfo: info, mp: editing.mp === 'custom' ? 'custom' : (editing.mp ? mpId(editing.mp) : ''), mpTitle: editing.mp === 'custom' ? editing.mpTitle.trim() : '', guide: editing.guide || '', guideName: guide ? (guide.name || guide.email) : '', updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
       const b = $('#geSave'); b.disabled = true;
       try { await API.saveGroup(editing.id, data); await refreshGroups(); toast('Group saved.'); editing = null; route(); } catch (er) { fail(errMsg(er)); b.disabled = false; }
     });
@@ -129,11 +143,71 @@ async function groupView(main, id) {
   await groupDetail(main, g, true);
 }
 
-/* ---------- Micro-project list (everyone) ---------- */
-async function mpListView(main) {
-  await refreshGroups(); const staff = isStaff(ME);
-  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Micro projects</span></div><h1>Micro-project list</h1><p class="lede">The teacher allots one of these ${MP_LIST.length} micro projects to each group. Micro projects are group activities; assignments and online courses are individual.</p></header>
-    <div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>Micro project</th><th>COs</th>${staff ? '<th>Allotted to</th>' : ''}<th></th></tr></thead><tbody>${MP_LIST.map(m => { const gs = GROUPS.filter(g => +g.mp === m.n); return `<tr><td class="num mono">${m.n}</td><td>${esc(m.title)}</td><td>${coChips(m.co)}</td>${staff ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : ''}<td>${m.lab ? `<a class="btn sm" href="#${m.lab}">Related lab</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+/* ---------- Assignment and micro-project list: admin uploads, teachers allot ---------- */
+async function catalogView(main) {
+  loading(main, 'the list'); await refreshCatalog(); await refreshGroups();
+  const admin = ME.role === 'admin';
+  let editing = null, removed = [];
+  const fileCount = i => (i.attachments || []).length + (i.links || []).length;
+  const table = kind => {
+    const list = CATALOG_ITEMS.filter(i => i.kind === kind);
+    if (!list.length) return `<div class="empty">${admin ? `No ${kind === 'assignment' ? 'assignments' : 'micro projects'} yet. Add them one by one, or use <b>Add the built-in NIS list</b>.` : 'The admin has not uploaded any yet.'}</div>`;
+    return `<div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>${kind === 'assignment' ? 'Assignment' : 'Micro project'}</th><th>COs</th><th class="num">Marks</th>${kind === 'microproject' ? '<th>Allotted to</th>' : ''}<th></th></tr></thead><tbody>${list.map(i => { const gs = kind === 'microproject' ? GROUPS.filter(g => mpId(g.mp) === i.id) : [];
+      return `<tr><td class="num mono">${esc(String(i.no ?? ''))}</td><td><b>${esc(i.title)}</b>${i.description && i.description !== i.title ? `<br><span class="small muted">${esc(short(i.description, 160))}</span>` : ''}${fileCount(i) ? `<br><span class="chip">${fileCount(i)} file${fileCount(i) === 1 ? '' : 's'}</span>` : ''}</td><td>${coChips(i.co)}</td><td class="num">${esc(String(i.marks ?? ''))}</td>${kind === 'microproject' ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : ''}
+        <td><div class="row" style="flex-wrap:nowrap">${kind === 'assignment' ? `<button class="btn sm primary" data-allot="${esc(i.id)}">Allot to class</button>` : `<button class="btn sm primary" data-allotmp="${esc(i.id)}">Allot to a group</button>`}${admin ? `<button class="btn sm" data-cedit="${esc(i.id)}">Edit</button><button class="btn sm del" data-cdel="${esc(i.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
+  };
+  const editorHtml = () => { const e = editing; const M = e.kind === 'microproject';
+    return `<form class="card stack" id="ceForm" novalidate><h2>${e.id ? 'Edit' : 'Add'} ${M ? 'micro project' : 'assignment'}</h2>
+      <div class="grid3"><label class="f"><span class="req">Number</span><input type="number" id="ceNo" min="1" value="${esc(String(e.no ?? ''))}"></label><label class="f"><span class="req">Default marks</span><input type="number" id="ceMarks" min="1" max="100" value="${esc(String(e.marks ?? (M ? 25 : 10)))}"></label><label class="f">Related lab in this app<select id="ceLab"><option value="">None</option>${TASKS.filter(t => t.g !== 'Other').map(t => `<option value="${t.id}"${e.lab === t.id ? ' selected' : ''}>${esc(t.nav)}</option>`).join('')}</select></label></div>
+      <label class="f"><span class="req">Title</span><input type="text" id="ceTitle" maxlength="400" value="${esc(e.title || '')}"></label>
+      <label class="f">Description / questions for students<textarea id="ceDesc" rows="5" maxlength="8000">${esc(e.description || '')}</textarea></label>
+      <div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-ceco="${c}" ${(e.co || []).includes(c) ? 'checked' : ''}> ${c}</label>`).join('')}</div>
+      ${(e.attachments || []).length ? `<ul class="attlist">${e.attachments.map(f => `<li><span class="attname">${esc(f.name)}</span><span class="small muted">${esc(fmtSize(f.size))}</span><span class="row"><button type="button" class="btn sm del" data-cerm="${esc(f.id)}">Remove</button></span></li>`).join('')}</ul>` : ''}
+      <div class="grid2"><label class="f">Upload files: question paper, guidelines, format (up to ${MAX_FILES} files, 5 MB each)<input type="file" id="ceFiles" multiple accept="${FILE_ACCEPT}"></label><label class="f">Links, one per line<textarea id="ceLinks" rows="2" placeholder="https://drive.google.com/…">${esc((e.links || []).join('\n'))}</textarea></label></div>
+      <div class="verdict bad" id="ceErr" hidden></div>
+      <div class="row"><button class="btn primary" type="submit" id="ceSave">Save</button><button class="btn ghost" type="button" id="ceCancel">Cancel</button></div></form>`; };
+  const render = () => {
+    main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>Assignment and micro-project list</h1>
+      <p class="lede">${admin ? 'Upload the department\'s assignments and micro projects here, with question papers and guideline files. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Uploaded by the admin. Allot an assignment to your class, or a micro project to a student group.'}</p>
+      ${admin ? `<div class="row"><button class="btn primary" id="ceAddA">Add assignment</button><button class="btn primary" id="ceAddM">Add micro project</button><button class="btn ghost" id="ceImport">Add the built-in NIS list</button></div>` : ''}</header>
+      ${editing ? editorHtml() : ''}
+      ${sec('Individual activity', 'Assignments', table('assignment'))}
+      ${sec('Group activity', 'Micro projects', table('microproject'))}</div>`;
+    $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
+    $$('[data-allotmp]').forEach(b => b.onclick = () => { newGroupMp = b.dataset.allotmp; location.hash = '#groups'; });
+    if (!admin) return;
+    const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: kind === 'microproject' ? 25 : 10, lab: '', attachments: [], links: []});
+    $('#ceAddA').onclick = () => { editing = blank('assignment'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
+    $('#ceAddM').onclick = () => { editing = blank('microproject'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
+    $$('[data-cedit]').forEach(b => b.onclick = () => { const i = CATALOG_ITEMS.find(x => x.id === b.dataset.cedit); editing = {...i, attachments: [...(i.attachments || [])], links: [...(i.links || [])]}; removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
+    $$('[data-cdel]').forEach(b => twoStep(b, 'Confirm delete', async () => { await API.deleteCatalog(b.dataset.cdel); await refreshCatalog(); toast('Removed from the list. Activities already allotted are not affected.'); render(); }));
+    twoStep($('#ceImport'), 'Confirm: add 39 built-in items', async () => {
+      const have = new Set(CATALOG_ITEMS.map(i => i.id)); const now = Date.now(); let n = 0;
+      for (const [id, d] of BUILTIN_LIST()) if (!have.has(id)) { await API.saveCatalog(id, {...d, attachments: [], links: [], createdAt: now, updatedAt: now}); n++; }
+      await refreshCatalog(); toast(n ? n + ' items added to the list.' : 'The built-in items are already in the list.'); render();
+    });
+    if (!editing) return;
+    $$('[data-cerm]').forEach(b => b.onclick = () => { removed.push(b.dataset.cerm); keep(); editing.attachments = editing.attachments.filter(f => f.id !== b.dataset.cerm); render(); });
+    const keep = () => { editing.no = $('#ceNo').value; editing.marks = $('#ceMarks').value; editing.lab = $('#ceLab').value; editing.title = $('#ceTitle').value; editing.description = $('#ceDesc').value; editing.co = $$('[data-ceco]').filter(c => c.checked).map(c => c.dataset.ceco); editing.links = parseLinks($('#ceLinks').value); };
+    $('#ceCancel').onclick = () => { editing = null; render(); };
+    $('#ceForm').addEventListener('submit', async ev => {
+      ev.preventDefault(); keep(); const err = $('#ceErr'); const fail = m => { err.textContent = m; err.hidden = false; };
+      if (!editing.title.trim()) return fail('Enter a title.');
+      if (!(+editing.no >= 1)) return fail('Enter a number of 1 or more.');
+      if (!(+editing.marks >= 1 && +editing.marks <= 100)) return fail('Default marks must be between 1 and 100.');
+      if (!editing.co.length) return fail('Tick at least one course outcome.');
+      const bad = editing.links.find(l => !safeUrl(l)); if (bad) return fail('This link does not start with https:// : ' + bad);
+      const files = [...$('#ceFiles').files]; const fe = checkFiles(files, editing.attachments.length); if (fe) return fail(fe);
+      const b = $('#ceSave'); b.disabled = true;
+      try {
+        const up = files.length ? await uploadAll(files, t => { b.textContent = t; }) : [];
+        const data = {kind: editing.kind, no: +editing.no, title: editing.title.trim(), description: editing.description.trim(), co: editing.co, marks: +editing.marks, lab: editing.lab, attachments: [...editing.attachments, ...up], links: editing.links, updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
+        await API.saveCatalog(editing.id, data); if (removed.length) await API.deleteFiles(removed).catch(() => {});
+        await refreshCatalog(); toast('Saved. Teachers can see it now.'); editing = null; render();
+      } catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Save'; }
+    });
+  };
+  render();
 }
 
 /* ---------- Marksheet data ---------- */
@@ -269,9 +343,9 @@ function classSheet(doc, studs, D) {
 /* ---------- routes provided by this module ---------- */
 async function courseRoute(main, id) {
   const staff = isStaff(ME);
-  if (id === 'mplist') {
-    if (!staff) { main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Micro project</span></div><h1>Your micro project</h1><p class="lede">Your teacher allots one micro project to your group. You can see it under My group.</p><div class="row"><a class="btn primary" href="#mygroup">Open my group</a></div></header></div>`; return true; }
-    currentCtx = 'Micro-project list'; await mpListView(main); return true;
+  if (id === 'mplist' || id === 'catalog') {
+    if (!staff) { main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Micro project</span></div><h1>Your activities</h1><p class="lede">Your teacher allots assignments to you and one micro project to your group. You can see them under My activities and My group.</p><div class="row"><a class="btn primary" href="#home">My activities</a><a class="btn" href="#mygroup">My group</a></div></header></div>`; return true; }
+    currentCtx = 'Assignment and micro-project list'; await catalogView(main); return true;
   }
   if (id === 'mygroup') { currentCtx = 'Micro-project group'; await myGroupView(main); return true; }
   if (id === 'marksheet') { currentCtx = 'Student marksheet'; await marksheetView(main, null); return true; }

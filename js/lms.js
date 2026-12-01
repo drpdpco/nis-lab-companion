@@ -30,7 +30,7 @@ async function pwHash(email, pw) {
 }
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const Demo = {
-  mode: 'demo', KEY: 'nis-demo-db-v2', SKEY: 'nis-demo-session-v2',
+  mode: 'demo', KEY: 'nis-demo-db-v3', SKEY: 'nis-demo-session-v3',
   read() { try { return JSON.parse(localStorage.getItem(this.KEY)); } catch { return null; } },
   write() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch { toast('This browser blocked local storage, so demo data will not be kept.'); } },
   async init() {
@@ -46,23 +46,23 @@ const Demo = {
         await mk('stu3', 'Omkar Jadhav', 'omkar@demo.nis', 'student', '03', 'CO5I-B')];
       const T = {createdBy: 'teach1', createdByName: 'Prof. S. Kulkarni'};
       const A = [
-        {id: 'demoA1', kind: 'assignment', taskId: 'a-caesar', title: 'Caesar cipher: HELLO PDPOLY with a shift of 3', instructions: 'Encrypt "HELLO PDPOLY" with shift 3. Show the formula and the working for every letter, then explain two weaknesses of the Caesar cipher.', co: ['CO3'], due: day(5), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 4e5},
+        {id: 'demoA1', kind: 'assignment', taskId: 'a-caesar', catalogId: 'asg-a-caesar', title: 'Caesar cipher: HELLO PDPOLY with a shift of 3', instructions: 'Encrypt "HELLO PDPOLY" with shift 3. Show the formula and the working for every letter, then explain two weaknesses of the Caesar cipher.', co: ['CO3'], due: day(5), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 4e5},
         {id: 'demoA2', kind: 'microproject', taskId: 'microproject', title: 'Micro-project', instructions: KINDS.microproject.task, co: ['CO1', 'CO2', 'CO3', 'CO4', 'CO5'], due: day(20), maxMarks: 25, group: true, target: {type: 'all'}, ...T, createdAt: now - 3e5},
-        {id: 'demoA3', kind: 'assignment', taskId: 'a-attacks', title: 'Active and passive security attacks', instructions: 'Explain the difference with a comparison table and give two examples of each. Use the attack simulator and include one observation from it.', co: ['CO1', 'CO4'], due: day(-2), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 2e5},
+        {id: 'demoA3', kind: 'assignment', taskId: 'a-attacks', catalogId: 'asg-a-attacks', title: 'Active and passive security attacks', instructions: 'Explain the difference with a comparison table and give two examples of each. Use the attack simulator and include one observation from it.', co: ['CO1', 'CO4'], due: day(-2), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 2e5},
         {id: 'demoA4', kind: 'course', taskId: 'courses', title: KINDS.course.title, instructions: KINDS.course.task, co: ['CO1', 'CO2', 'CO3', 'CO4', 'CO5'], due: day(30), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 1e5}];
       const S = [
         {id: 'demoA1_stu1', assignmentId: 'demoA1', studentId: 'stu1', studentName: 'Aarav Shinde', roll: '01', batch: 'CO5I-A', answer: 'C = (P + k) mod 26 with k = 3\nHELLO PDPOLY → KHOOR SGSROB\n\nWeaknesses: only 25 keys, so brute force is instant; letter frequencies are preserved (LL → OO).', link: '', repo: 'https://github.com/example/caesar-c', aiTools: ['GitHub Copilot'], aiLog: 'Copilot suggested the C loop for shifting letters; I tested it with HELLO PDPOLY and checked the answer in the Caesar lab.', status: 'graded', marks: 9, feedback: 'Correct. Add the decryption output too.', gradedAt: now - 2e4, gradedByName: 'Prof. S. Kulkarni', submittedAt: now - 9e4},
         {id: 'demoA3_stu2', assignmentId: 'demoA3', studentId: 'stu2', studentName: 'Sneha Pawar', roll: '02', batch: 'CO5I-A', answer: 'Passive attacks only observe (eavesdropping, traffic analysis). Active attacks change data or service (masquerade, replay, modification, DoS).', link: '', repo: '', aiTools: [], aiNone: true, aiLog: '', status: 'submitted', submittedAt: now - 3e4}];
       this.d = {users: Object.fromEntries(users.map(u => [u.uid, u])), assignments: Object.fromEntries(A.map(a => [a.id, a])), submissions: Object.fromEntries(S.map(s => [s.id, s]))};
-      this.seedGroups(); this.write();
+      this.d.catalog = Object.fromEntries(BUILTIN_LIST().map(([id, d]) => [id, {...d, id, attachments: [], links: [], createdAt: now, updatedAt: now}])); this.seedGroups(); this.write();
     }
     try { this.uid = localStorage.getItem(this.SKEY); } catch { this.uid = null; }
   },
   seedGroups() {
     const now = Date.now(), U = this.d.users; const info = ids => ids.filter(id => U[id]).map(id => ({uid: id, name: U[id].name, roll: U[id].roll || ''}));
     this.d.groups = {
-      demoG1: {id: 'demoG1', name: 'Group A1 – Cipher Squad', batch: 'CO5I-A', members: ['stu1', 'stu2'], memberInfo: info(['stu1', 'stu2']), mp: 2, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now},
-      demoG2: {id: 'demoG2', name: 'Group B1 – Rail Runners', batch: 'CO5I-B', members: ['stu3'], memberInfo: info(['stu3']), mp: 19, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now}};
+      demoG1: {id: 'demoG1', name: 'Group A1 – Cipher Squad', batch: 'CO5I-A', members: ['stu1', 'stu2'], memberInfo: info(['stu1', 'stu2']), mp: 'mp-02', mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now},
+      demoG2: {id: 'demoG2', name: 'Group B1 – Rail Runners', batch: 'CO5I-B', members: ['stu3'], memberInfo: info(['stu3']), mp: 'mp-19', mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now}};
   },
   pub(u) { if (!u) return null; const {pw, ...rest} = u; return rest; },
   onAuth(cb) { this.cb = cb; cb(this.pub(this.d.users[this.uid])); },
@@ -106,6 +106,9 @@ const Demo = {
   async createAssignment(a) { const id = 'a' + rid(); this.d.assignments[id] = {...a, id}; this.write(); return id; },
   async deleteAssignment(id) { const a = this.d.assignments[id]; (a?.attachments || []).forEach(f => delete (this.d.files || {})[f.id]); delete this.d.assignments[id]; for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].assignmentId === id) delete this.d.submissions[k]; this.write(); },
   async updateAssignment(id, patch) { Object.assign(this.d.assignments[id], patch); this.write(); },
+  async listCatalog() { return Object.values(this.d.catalog || {}); },
+  async saveCatalog(id, data) { this.d.catalog = this.d.catalog || {}; id = id || 'c' + rid(); this.d.catalog[id] = {...data, id}; this.write(); return id; },
+  async deleteCatalog(id) { const c = this.d.catalog?.[id]; (c?.attachments || []).forEach(f => delete (this.d.files || {})[f.id]); delete this.d.catalog[id]; this.write(); },
   async uploadFile(file) {
     const buf = new Uint8Array(await file.arrayBuffer()); const id = 'f' + rid();
     this.d.files = this.d.files || {}; this.d.files[id] = {name: file.name, type: file.type || 'application/octet-stream', size: buf.length, data: b64(buf)};
@@ -180,6 +183,9 @@ const Fire = {
     if (atts.length) await this.deleteFiles(atts.map(f => f.id)).catch(() => {});
   },
   updateAssignment(id, patch) { return this.fs.collection('assignments').doc(id).update(patch); },
+  async listCatalog() { const s = await this.fs.collection('catalog').get(); return s.docs.map(d => ({id: d.id, ...d.data()})); },
+  async saveCatalog(id, data) { const ref = id ? this.fs.collection('catalog').doc(id) : this.fs.collection('catalog').doc(); await ref.set(data); return ref.id; },
+  async deleteCatalog(id) { const d = await this.fs.collection('catalog').doc(id).get(); const atts = d.exists ? (d.data().attachments || []) : []; await this.fs.collection('catalog').doc(id).delete(); if (atts.length) await this.deleteFiles(atts.map(f => f.id)).catch(() => {}); },
   /* Files are kept in Firestore in 700 KB pieces (Firebase Storage needs the paid plan). */
   async uploadFile(file, onPart) {
     const buf = new Uint8Array(await file.arrayBuffer()); const CH = 700000; const n = Math.max(1, Math.ceil(buf.length / CH));
@@ -269,10 +275,10 @@ function checkFiles(files, already = 0) {
 }
 async function uploadAll(files, show) { const out = []; for (let i = 0; i < files.length; i++) { show(`Uploading ${files[i].name} (${i + 1} of ${files.length})…`); out.push(await API.uploadFile(files[i], (p, n) => n > 1 && show(`Uploading ${files[i].name} (${i + 1} of ${files.length}, part ${p} of ${n})…`))); } return out; }
 const parseLinks = txt => txt.split(/\s+/).map(s => s.trim()).filter(Boolean);
-function attachmentsHtml(a, staff) {
+function attachmentsHtml(a, staff, title) {
   const files = a.attachments || [], links = a.links || [];
   if (!files.length && !links.length && !staff) return '';
-  return `<div class="card stack" id="attBox"><h3>${staff ? 'Files and links for students' : 'Files and links from your teacher'}</h3>
+  return `<div class="card stack"${title ? '' : ' id="attBox"'}><h3>${esc(title || (staff ? 'Extra files and links from teachers' : 'Files and links for this activity'))}</h3>
     ${files.length || links.length ? `<ul class="attlist">${files.map(f => `<li><span class="attname">${esc(f.name)}</span><span class="small muted">${esc(fmtSize(f.size))}</span><span class="row" style="gap:6px">${/pdf|image/.test(f.type) ? `<button class="btn sm" data-attopen="${esc(f.id)}">Open</button>` : ''}<button class="btn sm" data-attdl="${esc(f.id)}">Download</button>${staff ? `<button class="btn sm del" data-attrm="${esc(f.id)}">Remove</button>` : ''}</span></li>`).join('')}${links.map((l, i) => `<li><a class="attname" href="${esc(safeUrl(l))}" target="_blank" rel="noopener noreferrer">${esc(short(l, 70))}</a><span class="small muted">Link</span>${staff ? `<span class="row"><button class="btn sm del" data-linkrm="${i}">Remove</button></span>` : ''}</li>`).join('')}</ul>` : '<p class="small muted">No files or links yet.</p>'}
     ${staff ? `<div class="grid2"><label class="f">Add files (PDF, Word, PPT, images, ZIP; up to 5 MB each)<input type="file" id="attAdd" multiple accept="${FILE_ACCEPT}"></label><label class="f">Add a link<span class="row" style="flex-wrap:nowrap;gap:6px"><input type="url" id="attLink" placeholder="https://drive.google.com/…"><button class="btn sm" type="button" id="attLinkBtn">Add</button></span></label></div><div class="small muted" id="attMsg"></div>` : ''}</div>`;
 }
@@ -283,8 +289,8 @@ async function openAttachment(f, mode) {
   catch (e) { if (w && !w.closed) w.close(); toast(errMsg(e)); }
 }
 /* wire the file list: downloads for everyone; add/remove for staff (saves on the activity) */
-function wireAttachments(a, staff, rerender) {
-  const find = id => (a.attachments || []).find(f => f.id === id);
+function wireAttachments(a, staff, rerender, extraFiles = []) {
+  const find = id => [...(a.attachments || []), ...extraFiles].find(f => f.id === id);
   $$('[data-attopen]').forEach(b => b.onclick = () => openAttachment(find(b.dataset.attopen), 'open'));
   $$('[data-attdl]').forEach(b => b.onclick = () => openAttachment(find(b.dataset.attdl), 'download'));
   if (!staff) return;
@@ -344,6 +350,9 @@ async function workView(main, id) {
   if (a.group && !g) { main.innerHTML = `<div class="wrap">${headHtml}</header><div class="verdict idle">This is a group activity, and your teacher has not added you to a micro-project group yet.</div></div>`; return; }
   const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded';
   const mp = g ? mpItem(g.mp) : null; const lab = a.group ? mp?.lab : catalogItem(a.taskId)?.link;
+  /* files from the admin's list (the assignment, or the group's micro project) plus the teacher's own */
+  const src0 = a.group ? mp : CATALOG_ITEMS.find(i => i.id === a.catalogId);
+  const fileView = {attachments: [...(src0?.attachments || []), ...(a.attachments || [])], links: [...(src0?.links || []), ...(a.links || [])]};
   const dkey = 'draft:' + id + ':' + ME.uid; const draft = store.get(dkey, null);
   const src = s && s.status !== 'returned' ? s : {...(s || {}), ...(draft || {})};
   const v = k => esc(src[k] ?? ''); const ro = locked ? 'readonly' : '', dis = locked ? 'disabled' : '';
@@ -363,8 +372,8 @@ async function workView(main, id) {
   main.innerHTML = `<div class="wrap">${headHtml}
       <div class="row small muted"><span>Deadline <b>${esc(fmtDate(a.due))}</b>${!s || s.status === 'returned' ? ' (' + daysLeft(a.due) + ')' : ''}</span><span>· Maximum marks <b>${esc(String(a.maxMarks))}</b></span><span>· Allotted by ${esc(a.createdByName || '')}</span></div>
       ${lab ? `<div class="row"><a class="btn" href="#${esc(lab)}">Open the related notes, lab and AI prompts</a></div>` : ''}</header>
-    ${attachmentsHtml(a, false)}
-    ${a.group ? `<div class="ailog"><b>${esc(g.name)}</b> · ${esc(groupMpText(g, 300))}<br><span class="small">Members: ${esc((g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '))}. One submission for the whole group: any member can submit or update it, and the marks count for every member.${s?.submittedByName ? ' Last submitted by ' + esc(s.submittedByName) + '.' : ''}</span></div>` : ''}
+    ${attachmentsHtml(fileView, false)}
+    ${a.group ? `<div class="ailog"><b>${esc(g.name)}</b> · ${esc(groupMpText(g, 300))}${mp?.description ? '<br>' + esc(mp.description) : ''}<br><span class="small">Members: ${esc((g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '))}. One submission for the whole group: any member can submit or update it, and the marks count for every member.${s?.submittedByName ? ' Last submitted by ' + esc(s.submittedByName) + '.' : ''}</span></div>` : ''}
     ${s?.status === 'graded' ? `<div class="feedback"><span class="small muted">Marks</span><span class="marksbig">${esc(String(s.marks))} / ${esc(String(a.maxMarks))}</span>${s.feedback ? `<b>Teacher's feedback</b><div style="white-space:pre-wrap">${esc(s.feedback)}</div>` : ''}<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span></div>` : ''}
     ${s?.status === 'returned' ? `<div class="feedback ret"><b>Returned for revision</b><div style="white-space:pre-wrap">${esc(s.feedback || 'Please revise and resubmit.')}</div></div>` : ''}
     ${s?.status === 'submitted' ? `<div class="verdict ok">Submitted ${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' (after the deadline)' : ''}. You can edit and resubmit until your teacher evaluates it.</div>` : ''}
@@ -374,7 +383,7 @@ async function workView(main, id) {
       <div class="row"><button class="btn primary" type="submit" id="wSubmit">${s ? 'Resubmit' : 'Submit'}</button><span class="small muted" id="wDraft">${draft && (!s || s.status === 'returned') ? 'Draft restored from this browser.' : ''}</span></div>`}
       <div class="verdict bad" id="wErr" hidden></div></form>`)}
   </div>`;
-  wireAttachments(a, false);
+  wireAttachments(fileView, false);
   const noneBox = $('#wAiNone'); const syncAi = () => { if (!noneBox) return; const any = $$('[data-ai]').some(c => c.checked); if (noneBox.checked && any) $$('[data-ai]').forEach(c => c.checked = false); $('#wAiHow').hidden = noneBox.checked; };
   if (noneBox && !locked) { noneBox.onchange = syncAi; $$('[data-ai]').forEach(c => c.addEventListener('change', () => { if (c.checked) noneBox.checked = false; syncAi(); })); }
   syncAi();
@@ -435,10 +444,13 @@ async function teacherHome(main) {
 /* Teacher: allot an activity */
 let assignPrefill = null, pickStudent = null;
 async function assignView(main) {
-  loading(main, 'students'); await refreshGroups();
+  loading(main, 'students'); await refreshGroups(); await refreshCatalog();
   const users = await API.listUsers(); const studs = users.filter(u => u.role === 'student').sort(byRoll);
   const batches = [...new Set([...studs.map(s => (s.batch || '').trim()), ...GROUPS.map(g => (g.batch || '').trim())].filter(Boolean))].sort();
-  const pre = assignPrefill; assignPrefill = null;
+  const LIST = CATALOG_ITEMS.filter(i => i.kind === 'assignment');
+  let pre = assignPrefill; assignPrefill = null;
+  /* a lab page's "Allot this assignment" passes the lab id: use the list item for that lab */
+  if (pre && !pre.startsWith('cat:') && pre !== 'courses' && pre !== 'microproject') { const c = LIST.find(i => i.lab === pre); pre = c ? 'cat:' + c.id : null; }
   let kind = pre === 'courses' ? 'course' : pre === 'microproject' ? 'microproject' : 'assignment';
   const due = isoLocal(new Date(Date.now() + 14 * 864e5));
   const noMp = GROUPS.filter(g => !g.mp).length;
@@ -446,10 +458,11 @@ async function assignView(main) {
     <form class="card stack" id="asForm" novalidate>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Activity type</span><div class="kindpick">${Object.entries(KINDS).filter(([k]) => k !== 'microproject').concat([['microproject', KINDS.microproject]]).sort((x, y) => ['microproject', 'assignment', 'course'].indexOf(x[0]) - ['microproject', 'assignment', 'course'].indexOf(y[0])).map(([k, K]) => `<label class="kindopt"><input type="radio" name="asKind" value="${k}" ${k === kind ? 'checked' : ''}><b>${K.label}</b><span class="small muted">${K.who}</span></label>`).join('')}</div></div>
       <div id="asMpNote" class="ailog" hidden>Each group works on the micro project allotted to it under <a href="#groups">Groups and micro projects</a> (${GROUPS.length} groups${noMp ? ', ' + noMp + ' without a micro project yet' : ''}). One submission per group; marks count for every member.</div>
-      <label class="f" id="asCatBox">Pick from the syllabus (optional)<select id="asCat"><option value="">Write my own assignment</option><optgroup label="Syllabus assignments">${TASKS.filter(t => t.g === 'Assignments').map(t => `<option value="${t.id}">${esc(catalogItem(t.id).label)}</option>`).join('')}</optgroup><optgroup label="Assignment bank (all COs)">${BANK.map(b => `<option value="${b.id}">${esc(catalogItem(b.id).label)}</option>`).join('')}</optgroup></select></label>
+      <div id="asCatBox" class="stack" style="gap:6px"><label class="f"><span class="req">Assignment from the list</span><select id="asCat">${LIST.length ? '<option value="">Choose an assignment…</option>' : ''}${LIST.map(i => `<option value="cat:${esc(i.id)}">${esc(String(i.no ?? ''))}. ${esc(short(i.title, 110))}${(i.attachments || []).length ? ' (' + i.attachments.length + ' file' + (i.attachments.length === 1 ? '' : 's') + ')' : ''}</option>`).join('')}<option value="">Other: write my own</option></select></label>
+        ${LIST.length ? '' : `<span class="small muted">The assignment list is empty. ${ME.role === 'admin' ? 'Upload it under <a href="#catalog">Assignment and micro-project list</a>.' : 'The admin uploads it under Assignment and micro-project list.'}</span>`}</div>
       <label class="f"><span class="req">Title</span><input type="text" id="asTitle" maxlength="160"></label>
       <label class="f"><span class="req">Instructions for students</span><textarea id="asInst" rows="5" maxlength="5000"></textarea></label>
-      <div class="card stack" style="background:var(--bg)"><b>Upload the assignment (optional)</b><span class="small muted">Students see these files and links in their account and can open or download them.</span>
+      <div class="card stack" style="background:var(--bg)"><b>Extra files for your class (optional)</b><span class="small muted">Files from the admin's list are shown to students automatically. Add anything extra here; students can open or download it.</span>
         <div class="grid2"><label class="f">Files: PDF, Word, PPT, Excel, images, ZIP (up to ${MAX_FILES} files, 5 MB each)<input type="file" id="asFiles" multiple accept="${FILE_ACCEPT}"></label><label class="f">Links, one per line (Google Drive, YouTube, website)<textarea id="asLinks" rows="2" placeholder="https://drive.google.com/…"></textarea></label></div>
         <div class="small muted" id="asFileInfo"></div></div>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
@@ -466,8 +479,8 @@ async function assignView(main) {
   const setKind = k => {
     const prevKind = kind; kind = k; const K = KINDS[k], grp = k === 'microproject';
     $('#asCatBox').hidden = k !== 'assignment'; $('#asMpNote').hidden = !grp;
-    $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `All students (${studs.length})`;
-    $('#asBatchLbl').textContent = grp ? 'Groups of one batch' : 'One batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
+    $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `Whole class: all students (${studs.length})`;
+    $('#asBatchLbl').textContent = grp ? 'Groups of one class / batch' : 'One class / batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
     const title = $('#asTitle'), inst = $('#asInst');
     if (k !== 'assignment' && (!title.value || title.value === lastDefault)) { title.value = K.title; inst.value = K.task; lastDefault = K.title; $$('[data-co]').forEach(x => x.checked = true); }
     if (k === 'assignment' && prevKind !== 'assignment' && title.value === lastDefault) { title.value = ''; inst.value = ''; $$('[data-co]').forEach(x => x.checked = false); }
@@ -475,18 +488,20 @@ async function assignView(main) {
     syncT();
   };
   const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); };
-  const fill = id => { const c = catalogItem(id); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.task; $$('[data-co]').forEach(x => x.checked = c.co.includes(x.dataset.co)); $('#asMax').value = c.marks; };
+  const listItem = v => v && v.startsWith('cat:') ? LIST.find(i => i.id === v.slice(4)) : null;
+  const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || 10; };
   $$('[name=asKind]').forEach(r => r.onchange = () => setKind(r.value));
   $$('[name=asT]').forEach(r => r.onchange = syncT);
   $('#asMax').addEventListener('input', () => { $('#asMax').dataset.touched = '1'; });
   $('#asCat').onchange = e => fill(e.target.value);
   $('#asFiles').onchange = e => { const fs = [...e.target.files]; const er = checkFiles(fs); $('#asFileInfo').textContent = er || (fs.length ? fs.map(f => f.name + ' (' + fmtSize(f.size) + ')').join(', ') : ''); $('#asFileInfo').style.color = er ? 'var(--bad)' : ''; };
   setKind(kind);
-  if (pre && catalogItem(pre) && kind === 'assignment') { $('#asCat').value = pre; fill(pre); }
+  if (pre && listItem(pre) && kind === 'assignment') { $('#asCat').value = pre; fill(pre); }
   $('#asForm').addEventListener('submit', async e => {
     e.preventDefault(); const err = $('#asErr'); err.hidden = true; const fail = m => { err.textContent = m; err.hidden = false; };
     const title = $('#asTitle').value.trim(), inst = $('#asInst').value.trim(), dueV = $('#asDue').value, max = +$('#asMax').value, co = $$('[data-co]').filter(x => x.checked).map(x => x.dataset.co), tt = $('[name=asT]:checked').value, grp = kind === 'microproject';
-    if (!title || !inst) return fail('Enter a title and instructions.');
+    const li = kind === 'assignment' ? listItem($('#asCat').value) : null;
+    if (!title || !inst) return fail(kind === 'assignment' && !li ? 'Choose an assignment from the list, or write your own title and instructions.' : 'Enter a title and instructions.');
     if (!dueV) return fail('Choose the submission deadline.');
     if (!(max >= 1 && max <= 100)) return fail('Maximum marks must be between 1 and 100.');
     if (!co.length) return fail('Tick at least one course outcome.');
@@ -500,7 +515,7 @@ async function assignView(main) {
     const b = $('#asBtn'); b.disabled = true; b.textContent = 'Allotting…';
     try {
       const attachments = files.length ? await uploadAll(files, t => { b.textContent = t; }) : [];
-      await API.createAssignment({kind, taskId: kind === 'assignment' ? ($('#asCat').value || 'custom') : kind === 'course' ? 'courses' : 'microproject', title, instructions: inst, co, due: dueV, maxMarks: max, group: grp, target, attachments, links, createdBy: ME.uid, createdByName: ME.name || ME.email, createdAt: Date.now()});
+      await API.createAssignment({kind, taskId: kind === 'assignment' ? (li?.lab || 'custom') : kind === 'course' ? 'courses' : 'microproject', catalogId: li?.id || '', title, instructions: inst, co, due: dueV, maxMarks: max, group: grp, target, attachments, links, createdBy: ME.uid, createdByName: ME.name || ME.email, createdAt: Date.now()});
       toast('Activity allotted' + (attachments.length ? ' with ' + attachments.length + ' file' + (attachments.length === 1 ? '' : 's') : '') + '.'); location.hash = '#home';
     }
     catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Allot activity'; }
@@ -513,6 +528,7 @@ async function reviewView(main, id) {
   const [as, subs, users] = await Promise.all([API.listAssignments(), API.listSubmissions({assignmentId: id}), API.listUsers()]);
   const a = as.find(x => x.id === id); if (!a) { main.innerHTML = `<div class="wrap"><div class="empty">This activity no longer exists. <a href="#home">Back to the dashboard</a></div></div>`; return; }
   const G = !!a.group, K = kindOf(a); const key = s => G ? s.groupId : s.studentId;
+  const catSrc = !G && a.catalogId ? CATALOG_ITEMS.find(i => i.id === a.catalogId) : null;
   /* rows are students for individual activities, groups for the micro-project */
   const studs = G ? GROUPS.filter(g => groupTargeted(a, g)).map(g => ({uid: g.id, roll: '', name: g.name, batch: g.batch, members: (g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '), mp: groupMpText(g, 60)}))
     : users.filter(u => u.role === 'student' && targets(a, u)).sort(byRoll);
@@ -526,6 +542,7 @@ async function reviewView(main, id) {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
       <div class="row small muted"><span>${esc(targetLabel(a))}</span><span>· Deadline ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
       <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button><button class="btn del" id="rvDel">Delete this activity</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the related lab</a>` : ''}</div></header>
+      ${catSrc ? attachmentsHtml(catSrc, false, G ? 'Micro-project files from the list (each group sees its own micro project)' : 'Files from the assignment list (uploaded by the admin)') : ''}
       ${attachmentsHtml(a, true)}
       ${G ? '<p class="small muted">Group activity: one submission per group. Marks you give count for every member of the group.</p>' : ''}
       <div class="tw"><table class="t"><thead><tr><th>${G ? 'Group' : 'Roll'}</th><th>${G ? 'Members and micro project' : 'Student'}</th><th>Batch</th><th>Status</th><th>Submitted</th><th>AI declared</th><th class="num">Marks</th><th></th></tr></thead><tbody>${studs.map(u => { const x = sm[u.uid], st = subState(a, x); return `<tr class="${sel === u.uid ? 'sel' : ''}">${G ? `<td><b>${esc(u.name || '')}</b></td><td class="small">${esc(u.members || '')}${u.mp ? '<br><span class="muted">' + esc(u.mp) + '</span>' : ''}</td>` : `<td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}</td>`}<td>${esc(u.batch || '')}</td><td><span class="chip ${st.chip}">${esc(st.k === 'graded' ? 'Evaluated' : st.label)}</span></td><td class="small">${esc(x ? fmtTime(x.submittedAt) : '—')}${isLate(a, x) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="small">${K === 'course' ? '—' : esc(x ? aiText(x) : '')}</td><td class="num">${x?.status === 'graded' ? esc(String(x.marks)) : ''}</td><td>${x ? `<button class="btn sm${sel === u.uid ? ' primary' : ''}" data-open="${esc(u.uid)}">${x.status === 'submitted' ? 'Evaluate' : 'Open'}</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">No ${G ? 'groups' : 'students'} match this activity yet.${G ? ' Form groups under <a href="#groups">Groups and micro projects</a>.' : ''}</td></tr>`}</tbody></table></div>
@@ -541,7 +558,7 @@ async function reviewView(main, id) {
         <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button><button class="btn del" id="gDel">Delete submission</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
     </div>`;
     $$('[data-open]').forEach(b => b.onclick = () => { sel = b.dataset.open; render(); $('#gMarks')?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
-    wireAttachments(a, true, render);
+    wireAttachments(a, true, render, catSrc?.attachments || []);
     $('#rvCsv').onclick = () => csvDownload(('marks-' + a.title).replace(/[^\w-]+/g, '-').slice(0, 60) + '.csv', [[G ? 'Group' : 'Roll', G ? 'Members' : 'Name', 'Batch', 'Status', 'Submitted', 'Late', 'AI tools', 'Marks', 'Max marks', 'Feedback'], ...studs.map(u => { const x = sm[u.uid]; return [G ? u.name : u.roll, G ? u.members : u.name, u.batch, subState(a, x).label, x ? fmtTime(x.submittedAt) : '', isLate(a, x) ? 'yes' : '', x ? aiText(x) : '', x?.status === 'graded' ? x.marks : '', a.maxMarks, x?.feedback || '']; })]);
     twoStep($('#rvDel'), `Confirm: delete activity and ${subs.length} submission${subs.length === 1 ? '' : 's'}`, async () => { await API.deleteAssignment(a.id); toast('Activity and its submissions deleted.'); location.hash = '#home'; });
     if (!s) return;
@@ -657,7 +674,7 @@ function renderNav() {
     return;
   }
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('mplist', 'Micro-project list')}${link('profile', 'My profile')}</div>
+    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>
     <div class="navgroup"><div class="lbl">Learning library</div>${link('library', 'Course overview')}</div>
     <div class="navgroup"><div class="lbl">Assignments</div>${grp('Assignments')}</div>
     <div class="navgroup"><div class="lbl">Assignment bank</div>${link('bank', 'More practice, all COs', BANK.filter(b => isDone(b.id)).length + '/' + BANK.length)}</div>
@@ -693,7 +710,7 @@ async function route() {
   if (!ME || ME.incomplete) return;
   const id = (location.hash || '#home').slice(1); const main = $('#view');
   const sameView = main.dataset.view === id, sy = window.scrollY; main.dataset.view = id;
-  try { if (!groupsLoaded) await refreshGroups(); if (!isStaff(ME)) await refreshAccess(); } catch {}
+  try { if (!groupsLoaded) await refreshGroups(); if (!catalogLoaded) await refreshCatalog(); if (!isStaff(ME)) await refreshAccess(); } catch {}
   renderNav(); closeMenu();
   const staffOnly = ['assign', 'students'].includes(id) || id.startsWith('review-');
   try {
@@ -760,7 +777,7 @@ function paintUser() { $('#who').innerHTML = `<span class="nm">${esc(ME.name || 
 
 let removedNotice = false;
 function onUser(u) {
-  ME = u; groupsLoaded = false; GROUPS = [];
+  ME = u; groupsLoaded = false; GROUPS = []; catalogLoaded = false; CATALOG_ITEMS = [];
   if (u && u.removed) { ME = null; removedNotice = true; API.signOut(); return; }
   if (!u) { show('auth'); authTab('in'); if (removedNotice) { removedNotice = false; authErr({code: 'app/removed'}); } return; }
   if (u.incomplete) { show('auth'); authTab('profile'); return; }

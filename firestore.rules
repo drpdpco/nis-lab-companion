@@ -54,6 +54,13 @@ service cloud.firestore {
       allow update, delete: if isStaff();
     }
 
+    // The department's assignment and micro-project list: the admin uploads and edits it,
+    // teachers allot from it, students read the items allotted to them.
+    match /catalog/{cid} {
+      allow read: if hasProfile();
+      allow create, update, delete: if isAdmin();
+    }
+
     // Files teachers upload for activities, stored in 700 KB pieces (fileChunks).
     // Everyone with a profile can download them; only staff upload or delete.
     match /files/{fid} {
