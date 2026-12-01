@@ -51,6 +51,22 @@ const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(
 const isLate = (a, s) => !!(s?.submittedAt && a.due && isoLocal(new Date(s.submittedAt)) > a.due);
 const aiText = s => !s ? '-' : s.aiNone ? 'No AI used' : (s.aiTools || []).length ? s.aiTools.join(', ') : '-';
 
+/* ---------- Micro-project: each member is evaluated individually ----------
+   total = attendance marks (practical sessions attended ÷ sessions held × attendance part)
+         + submission marks the teacher gives that member for the group's submission. */
+const half = n => Math.round(n * 2) / 2;
+const attMax = a => { const max = +a.maxMarks || 0; return a.attMarks !== undefined && a.attMarks !== null && a.attMarks !== '' ? Math.min(Math.max(+a.attMarks || 0, 0), max) : half(max * 0.4); };
+const subMax = a => (+a.maxMarks || 0) - attMax(a);
+function attOf(a, uid) { const ss = a.sessions || []; const p = ss.filter(x => (x.present || []).includes(uid)).length; return {present: p, total: ss.length, marks: ss.length ? half(p / ss.length * attMax(a)) : 0}; }
+const subOf = (a, s, uid) => s?.status === 'graded' && s.memberMarks?.[uid] ? Math.min(+s.memberMarks[uid].sub || 0, subMax(a)) : null;
+/* the marks student uid has for activity a with submission s; null while not evaluated */
+function marksOf(a, s, uid) {
+  if (s?.status !== 'graded') return null;
+  if (kindOf(a) !== 'microproject' || !s.memberMarks) return s.marks === null || s.marks === undefined ? null : +s.marks;
+  const sub = subOf(a, s, uid); return sub === null ? null : Math.min(+a.maxMarks || 0, attOf(a, uid).marks + sub);
+}
+const attText = t => t.total ? `${t.present} of ${t.total}` : 'none held';
+
 /* ---------- Groups: student view ---------- */
 async function myGroupView(main) {
   loading(main, 'your group'); await refreshGroups();
@@ -69,8 +85,9 @@ async function groupDetail(main, g, staff) {
       <div class="row small muted"><span>Guide: <b>${esc(g.guideName || '—')}</b></span></div>
       <div class="row">${staff ? '<button class="btn" id="gdEdit">Edit group</button>' : ''}</div></header>
     ${mp ? attachmentsHtml(mp, false, 'Micro-project files from the list') : ''}
-    ${sec('Members', 'Group members', `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th>${staff ? '<th></th>' : ''}</tr></thead><tbody>${(g.memberInfo || []).map(m => `<tr><td class="mono">${esc(m.roll || '')}</td><td>${esc(m.name || '')}${m.uid === ME.uid ? ' <span class="small muted">(you)</span>' : ''}</td>${staff ? `<td><a class="btn sm" href="#marksheet-${esc(m.uid)}">Marksheet</a></td>` : ''}</tr>`).join('')}</tbody></table></div>`)}
-    ${sec('Group activity', 'Micro-project submissions', mine.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Deadline</th><th>Status</th><th class="num">Marks</th><th></th></tr></thead><tbody>${mine.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s); return `<tr><td>${esc(a.title)}</td><td class="small">${esc(fmtDate(a.due))}</td><td><span class="chip ${st.chip}">${esc(st.label)}</span>${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="num">${s?.status === 'graded' ? esc(s.marks + '/' + a.maxMarks) : '—'}</td><td><a class="btn sm" href="#${staff ? 'review-' : 'work-'}${esc(a.id)}"${staff ? ` data-pickg="${esc(g.id)}"` : ''}>${staff ? 'Review' : 'Open'}</a></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No micro-project activity allotted to this group yet.</div>')}
+    ${sec('Members', 'Group members', `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th>${mine.map(a => `<th class="num">${mine.length > 1 ? esc(short(a.title, 20)) + '<br>' : ''}Sessions attended</th><th class="num">Marks</th>`).join('')}${staff ? '<th></th>' : ''}</tr></thead><tbody>${(g.memberInfo || []).map(m => `<tr><td class="mono">${esc(m.roll || '')}</td><td>${esc(m.name || '')}${m.uid === ME.uid ? ' <span class="small muted">(you)</span>' : ''}</td>${mine.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), mk = marksOf(a, s, m.uid); return `<td class="num">${esc(attText(attOf(a, m.uid)))}</td><td class="num">${mk === null ? '—' : esc(mk + '/' + a.maxMarks)}</td>`; }).join('')}${staff ? `<td><a class="btn sm" href="#marksheet-${esc(m.uid)}">Marksheet</a></td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <p class="small muted">The micro project is done as a group, but each member is marked individually: marks for the practical sessions they attended plus marks for their part in the group's submission.</p>`)}
+    ${sec('Group activity', 'Micro-project submissions', mine.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Deadline</th><th>Status</th><th>Marks scheme</th><th></th></tr></thead><tbody>${mine.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s, staff ? null : ME.uid); return `<tr><td>${esc(a.title)}</td><td class="small">${esc(fmtDate(a.due))}</td><td><span class="chip ${st.chip}">${esc(st.label)}</span>${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="small">Attendance ${esc(String(attMax(a)))} + submission ${esc(String(subMax(a)))} = ${esc(String(a.maxMarks))}</td><td><div class="row" style="gap:6px"><a class="btn sm" href="#${staff ? 'review-' : 'work-'}${esc(a.id)}"${staff ? ` data-pickg="${esc(g.id)}"` : ''}>${staff ? 'Evaluate' : 'Open'}</a>${staff ? `<a class="btn sm" href="#sessions-${esc(a.id)}">Attendance</a>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No micro-project activity allotted to this group yet.</div>')}
   </div>`;
   $$('[data-pickg]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pickg; }));
   if (mp) wireAttachments(mp, false);
@@ -144,6 +161,63 @@ async function groupView(main, id) {
 }
 
 /* ---------- Assignment and micro-project list: admin uploads, teachers allot ---------- */
+/* ---------- Micro-project: practical sessions and attendance register (teachers) ---------- */
+async function sessionsView(main, aid) {
+  loading(main, 'the attendance register'); await refreshGroups();
+  const [as, subs] = await Promise.all([API.listAssignments(), API.listSubmissions({assignmentId: aid})]);
+  const a = as.find(x => x.id === aid);
+  if (!a || !a.group) { main.innerHTML = `<div class="wrap"><div class="empty">${a ? 'Attendance is recorded only for micro-project activities.' : 'This activity no longer exists.'} <a href="#home">Back to the dashboard</a></div></div>`; return; }
+  const groups = GROUPS.filter(g => groupTargeted(a, g));
+  const rows = groups.flatMap(g => [...(g.memberInfo || [])].sort(byRoll).map(m => ({...m, g})));
+  const all = rows.map(r => r.uid);
+  let sessions = JSON.parse(JSON.stringify(a.sessions || [])), attM = attMax(a);
+  const graded = subs.filter(s => s.status === 'graded').length;
+  const render = () => {
+    const A = {...a, sessions, attMarks: attM};
+    main.innerHTML = `<div class="wrap">
+      <header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><a href="#review-${esc(a.id)}">${esc(a.title)}</a><span>›</span>${kindChip(a)}</div>
+        <h1>Practical sessions and attendance</h1>
+        <p class="lede">The micro project is done in groups, but each student is evaluated individually: marks for the practical sessions they attended, plus the marks you give each member for the group's submission.</p></header>
+      ${sec('Marks scheme', 'How each member is marked', `<div class="card stack">
+        <div class="grid3"><label class="f">Attendance marks (out of ${esc(String(a.maxMarks))})<input type="number" id="ssAtt" min="0" max="${esc(String(a.maxMarks))}" step="0.5" value="${esc(String(attM))}"></label>
+          <p style="grid-column:span 2;align-self:end;margin:0 0 8px">Attendance <b>${esc(String(attM))}</b> + submission <b>${esc(String((+a.maxMarks || 0) - attM))}</b> = total <b>${esc(String(a.maxMarks))}</b> marks</p></div>
+        <p class="small muted">Attendance marks = sessions attended ÷ sessions held × ${esc(String(attM))}, rounded to the nearest 0.5. You give the submission marks to each member separately when you evaluate the group's submission.${graded ? ` ${graded} group${graded === 1 ? ' is' : 's are'} already evaluated: their totals update automatically when you change attendance.` : ''}</p></div>`)}
+      ${sec('Add a session', 'Record a practical session', `<div class="card stack"><div class="grid3"><label class="f">Date<input type="date" id="ssDate" value="${esc(today())}"></label><label class="f" style="grid-column:span 2">Topic or work done (optional)<input type="text" id="ssTopic" placeholder="e.g. Literature survey, coding, testing, report writing"></label></div>
+        <div class="row"><button class="btn primary" id="ssAdd"${rows.length ? '' : ' disabled'}>Add session</button><span class="small muted">Every student starts as present; untick the absentees in the register below.</span></div></div>`)}
+      ${sec('Register', `Attendance register · ${sessions.length} session${sessions.length === 1 ? '' : 's'}`, !rows.length ? '<div class="empty">No groups are allotted this activity yet. Form groups under <a href="#groups">Groups and micro projects</a>.</div>' : `
+        <div class="tw"><table class="t"><thead><tr><th>Group</th><th>Roll</th><th>Name</th>${sessions.map(x => `<th class="num" title="${esc(x.topic || '')}"><span class="small">${esc(fmtDate(x.date))}</span>${x.topic ? `<br><span class="small muted">${esc(short(x.topic, 18))}</span>` : ''}<br><button class="btn sm del" data-rmses="${esc(x.id)}">Remove</button></th>`).join('')}<th class="num">Attended</th><th class="num">Attendance marks</th></tr></thead>
+        <tbody>${rows.map((r, i) => { const t = attOf(A, r.uid); return `<tr><td class="small">${i && rows[i - 1].g.id === r.g.id ? '' : `<b>${esc(r.g.name)}</b>`}</td><td class="mono">${esc(r.roll || '')}</td><td>${esc(r.name || '')}</td>${sessions.map(x => `<td class="num"><input type="checkbox" aria-label="${esc((r.name || '') + ' present on ' + fmtDate(x.date))}" data-s="${esc(x.id)}" data-u="${esc(r.uid)}"${(x.present || []).includes(r.uid) ? ' checked' : ''}></td>`).join('')}<td class="num" data-att="${esc(r.uid)}">${esc(attText(t))}</td><td class="num" data-am="${esc(r.uid)}">${esc(String(t.marks))}/${esc(String(attM))}</td></tr>`; }).join('')}
+        ${sessions.length ? `<tr><td colspan="3" class="small muted">Present</td>${sessions.map(x => `<td class="num small" data-pc="${esc(x.id)}">${(x.present || []).filter(u => all.includes(u)).length}/${rows.length}</td>`).join('')}<td></td><td></td></tr>` : ''}</tbody></table></div>`)}
+      <div class="verdict bad" id="ssErr" hidden></div>
+      <div class="row"><span class="small muted" id="ssState">${sessions.length ? 'Changes are saved automatically.' : ''}</span><span class="spacer" style="flex:1"></span><a class="btn primary" href="#review-${esc(a.id)}">Evaluate submissions</a></div>
+    </div>`;
+    const change = () => { render(); save(); };
+    $('#ssAtt').onchange = e => { const n = +e.target.value; if (e.target.value === '' || !(n >= 0 && n <= +a.maxMarks)) { e.target.value = attM; return toast(`Enter attendance marks between 0 and ${a.maxMarks}.`); } attM = half(n); change(); };
+    $('#ssAdd').onclick = () => { const d = $('#ssDate').value; if (!d) return toast('Pick the date of the session.'); sessions.push({id: 's' + Date.now().toString(36), date: d, topic: $('#ssTopic').value.trim(), present: [...all]}); sessions.sort((x, y) => String(x.date).localeCompare(String(y.date))); change(); };
+    /* ticking a box updates that row in place (no re-render, so the table keeps its scroll position) */
+    $$('[data-s]').forEach(c => c.onchange = () => {
+      const x = sessions.find(y => y.id === c.dataset.s), u = c.dataset.u; const p = new Set(x.present || []); c.checked ? p.add(u) : p.delete(u); x.present = [...p];
+      const t = attOf({...a, sessions, attMarks: attM}, u);
+      main.querySelector(`[data-att="${CSS.escape(u)}"]`).textContent = attText(t); main.querySelector(`[data-am="${CSS.escape(u)}"]`).textContent = t.marks + '/' + attM;
+      main.querySelector(`[data-pc="${CSS.escape(x.id)}"]`).textContent = x.present.filter(v => all.includes(v)).length + '/' + rows.length; save();
+    });
+    $$('[data-rmses]').forEach(b => twoStep(b, 'Confirm', () => { sessions = sessions.filter(x => x.id !== b.dataset.rmses); change(); }));
+    if (pending) state('Saving…');
+  };
+  const state = t => { const e = $('#ssState'); if (e) e.textContent = t; };
+  /* save shortly after the last change, so ticking several boxes makes one write */
+  let timer = null, pending = false;
+  const save = () => {
+    pending = true; state('Saving…'); clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const snap = JSON.parse(JSON.stringify(sessions)), att = attM;
+      try { await API.updateAssignment(a.id, {sessions: snap, attMarks: att}); a.sessions = snap; a.attMarks = att; pending = false; state('All changes saved.'); }
+      catch (e) { pending = false; state(''); const er = $('#ssErr'); if (er) { er.textContent = 'Not saved: ' + errMsg(e); er.hidden = false; } }
+    }, 700);
+  };
+  render();
+}
+
 async function catalogView(main) {
   loading(main, 'the list'); await refreshCatalog(); await refreshGroups();
   const admin = ME.role === 'admin';
@@ -216,15 +290,18 @@ function marksheetFor(u, as, subs) {
   const g = myGroup(u);
   const items = as.filter(a => targets(a, u)).map(a => {
     const s = kindOf(a) === 'microproject' ? (g ? subs.find(x => x.id === a.id + '_' + g.id) : null) : subs.find(x => x.assignmentId === a.id && x.studentId === u.uid);
-    return {a, s, kind: kindOf(a), graded: s?.status === 'graded', marks: s?.status === 'graded' ? +s.marks : null, max: +a.maxMarks || 0, late: isLate(a, s)};
+    const kind = kindOf(a), marks = marksOf(a, s, u.uid);
+    return {a, s, kind, graded: marks !== null, marks, max: +a.maxMarks || 0, late: isLate(a, s), att: kind === 'microproject' ? attOf(a, u.uid) : null, sub: kind === 'microproject' ? subOf(a, s, u.uid) : null};
   }).sort((x, y) => String(x.a.due).localeCompare(String(y.a.due)) || x.a.createdAt - y.a.createdAt);
   const by = k => items.filter(i => i.kind === k);
   const sum = list => ({count: list.length, submitted: list.filter(i => i.s && i.s.status !== 'returned').length, graded: list.filter(i => i.graded).length, max: list.reduce((n, i) => n + i.max, 0), got: list.reduce((n, i) => n + (i.graded ? i.marks : 0), 0)});
   const tools = {}; items.forEach(i => (i.s?.aiTools || []).forEach(t => tools[t] = (tools[t] || 0) + 1));
   return {u, g, items, mp: by('microproject'), asg: by('assignment'), crs: by('course'), totals: {microproject: sum(by('microproject')), assignment: sum(by('assignment')), course: sum(by('course')), all: sum(items)}, tools};
 }
-const statusWord = i => i.graded ? 'Evaluated' : i.s?.status === 'returned' ? 'Returned' : i.s?.status === 'submitted' ? 'Submitted' : (i.a.due && i.a.due < today() ? 'Not submitted' : 'Pending');
+const statusWord = i => i.graded ? 'Evaluated' : i.s?.status === 'returned' ? 'Returned' : i.s?.status === 'submitted' || i.s?.status === 'graded' ? 'Submitted' : (i.a.due && i.a.due < today() ? 'Not submitted' : 'Pending');
 const marksCell = i => i.graded ? `${i.marks}/${i.max}` : `-/${i.max}`;
+/* micro-project parts for one student: sessions attended, attendance marks, submission marks */
+const mpParts = i => [i.att ? attText(i.att) : '-', i.att?.total ? `${i.att.marks}/${attMax(i.a)}` : `-/${attMax(i.a)}`, i.sub !== null ? `${i.sub}/${subMax(i.a)}` : `-/${subMax(i.a)}`];
 const pct = t => t.max ? Math.round(t.got / t.max * 1000) / 10 : null;
 async function loadMarkData() {
   await refreshGroups();
@@ -246,7 +323,8 @@ async function marksheetView(main, uid) {
       <p class="lede">${u.roll ? 'Roll ' + esc(u.roll) + ' · ' : ''}${u.batch ? 'Batch ' + esc(u.batch) + ' · ' : ''}${M.g ? esc(M.g.name) : 'Not in a group'}</p>
       <div class="row"><button class="btn primary" id="msPrint">Print marksheet</button><button class="btn" id="msPdf">Download PDF</button></div></header>
     <div class="stats"><div class="stat"><b>${T.all.got}/${T.all.max}</b><span>Total marks</span></div><div class="stat"><b>${pct(T.all) ?? '—'}${pct(T.all) !== null ? '%' : ''}</b><span>Percentage</span></div><div class="stat"><b>${T.all.submitted}/${T.all.count}</b><span>Activities submitted</span></div><div class="stat"><b>${T.all.submitted - T.all.graded}</b><span>Awaiting evaluation</span></div></div>
-    ${sec('Group activity', 'Micro-project', `${M.g ? `<p class="small">${esc(M.g.name)} · ${esc(groupMpText(M.g, 140))}</p>` : ''}${tbl(M.mp, ['Activity', 'Deadline', 'Submitted', 'Status', 'AI used', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td class="small">${esc(fmtDate(i.a.due))}</td><td class="small">${i.s ? esc(fmtTime(i.s.submittedAt)) : '—'}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="num">${marksCell(i)}</td></tr>`)}`)}
+    ${sec('Group activity', 'Micro-project', `${M.g ? `<p class="small">${esc(M.g.name)} · ${esc(groupMpText(M.g, 140))}</p>` : ''}${tbl(M.mp, ['Activity', 'Deadline', 'Status', 'AI used', 'Sessions attended', 'Attendance Marks', 'Submission Marks', 'Total Marks'], i => { const [ses, am, sm] = mpParts(i); return `<tr><td>${esc(i.a.title)}</td><td class="small">${esc(fmtDate(i.a.due))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="small">${esc(ses)}</td><td class="num">${esc(am)}</td><td class="num">${esc(sm)}</td><td class="num"><b>${marksCell(i)}</b></td></tr>`; })}
+      <p class="small muted">The micro project is a group activity, but each member is marked individually: marks for the practical sessions attended plus the marks for their part in the group's submission.</p>`)}
     ${sec('Individual activity', 'Assignments', tbl(M.asg, ['Assignment', 'COs', 'Deadline', 'Status', 'AI used', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td>${coChips(i.a.co)}</td><td class="small">${esc(fmtDate(i.a.due))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="num">${marksCell(i)}</td></tr>`))}
     ${sec('Individual activity', 'Online courses', tbl(M.crs, ['Activity', 'Course and platform', 'Certificate', 'Status', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td class="small">${i.s ? esc((i.s.courseName || '') + (i.s.platform ? ' · ' + i.s.platform : '')) : '—'}</td><td class="small">${i.s && safeUrl(i.s.certUrl) ? `<a href="${esc(safeUrl(i.s.certUrl))}" target="_blank" rel="noopener noreferrer">View</a>` : esc(i.s?.certId || '—')}</td><td>${st(i)}</td><td class="num">${marksCell(i)}</td></tr>`))}
     ${sec('Summary', 'Marks by category', `<div class="tw"><table class="t"><thead><tr><th>Category</th><th class="num">Activities</th><th class="num">Evaluated</th><th class="num">Maximum</th><th class="num">Obtained</th></tr></thead><tbody>${['microproject', 'assignment', 'course'].map(k => `<tr><td>${KINDS[k].label} <span class="small muted">(${KINDS[k].who.toLowerCase()})</span></td><td class="num">${T[k].count}</td><td class="num">${T[k].graded}</td><td class="num">${T[k].max}</td><td class="num">${T[k].got}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${T.all.count}</b></td><td class="num"><b>${T.all.graded}</b></td><td class="num"><b>${T.all.max}</b></td><td class="num"><b>${T.all.got}</b></td></tr></tbody></table></div>
@@ -307,8 +385,8 @@ const subDate = i => i.s?.submittedAt ? fmtDate(isoLocal(new Date(i.s.submittedA
 function studentSheet(doc, M) {
   const u = M.u, T = M.totals; let y = pdfHeader(doc, 'Marksheet');
   y = pdfInfo(doc, y, [['Student name', u.name || ''], ['Roll number', u.roll || '-'], ['Class / batch', u.batch || '-'], ['Email', u.email || '-'], ['Micro-project group', M.g ? M.g.name + (M.g.memberInfo?.length ? ' (' + M.g.memberInfo.map(m => m.name).join(', ') + ')' : '') : 'Not in a group'], ['Micro project', M.g ? clip(groupMpText(M.g, 400), 220) : '-'], ['Guide', M.g?.guideName || '-']]);
-  y = pdfSection(doc, y, 'A. Micro-project (group activity)');
-  y = pdfTable(doc, y, ['#', 'Activity', 'Deadline', 'Submitted', 'Status', 'AI tools used', 'Marks'], M.mp.map((i, n) => [n + 1, clip(i.a.title, 80), fmtDate(i.a.due), subDate(i), statusWord(i), clip(aiText(i.s), 50), marksCell(i)]), {0: {cellWidth: 7}, 2: {cellWidth: 22}, 3: {cellWidth: 24}, 4: {cellWidth: 22}, 5: {cellWidth: 32}, 6: {cellWidth: 15, halign: 'right'}});
+  y = pdfSection(doc, y, 'A. Micro-project (group activity, individual evaluation)');
+  y = pdfTable(doc, y, ['#', 'Activity', 'Submitted', 'Status', 'AI tools used', 'Sessions attended', 'Attend. marks', 'Submis. marks', 'Total'], M.mp.map((i, n) => [n + 1, clip(i.a.title, 60), subDate(i), statusWord(i), clip(aiText(i.s), 40), ...mpParts(i), marksCell(i)]), {0: {cellWidth: 7}, 2: {cellWidth: 22}, 3: {cellWidth: 19}, 4: {cellWidth: 26}, 5: {cellWidth: 18, halign: 'center'}, 6: {cellWidth: 15, halign: 'right'}, 7: {cellWidth: 15, halign: 'right'}, 8: {cellWidth: 15, halign: 'right', fontStyle: 'bold'}});
   y = pdfSection(doc, y, 'B. Assignments (individual activity)');
   y = pdfTable(doc, y, ['#', 'Assignment', 'COs', 'Deadline', 'Submitted', 'Status', 'AI tools used', 'Marks'], M.asg.map((i, n) => [n + 1, clip(i.a.title, 80), (i.a.co || []).join(' '), fmtDate(i.a.due), subDate(i), statusWord(i), clip(aiText(i.s), 45), marksCell(i)]), {0: {cellWidth: 7}, 2: {cellWidth: 15}, 3: {cellWidth: 22}, 4: {cellWidth: 24}, 5: {cellWidth: 20}, 6: {cellWidth: 28}, 7: {cellWidth: 15, halign: 'right'}});
   y = pdfSection(doc, y, 'C. Online courses (individual activity)');
@@ -319,9 +397,9 @@ function studentSheet(doc, M) {
   doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.text(PDFX(`Percentage: ${pct(T.all) !== null ? pct(T.all) + '%' : '-'}   (marks obtained out of maximum marks of all allotted activities)`), 14, y + 3); doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5); doc.setTextColor(90);
   const toolsTxt = Object.keys(M.tools).length ? Object.entries(M.tools).map(([t, n]) => `${t} (${n})`).join(', ') : 'No AI tools declared';
-  doc.text(doc.splitTextToSize(PDFX(`AI declaration: ${toolsTxt}. Students declare the AI tools they used, and how, in each submission. '-' in marks means not yet evaluated.`), 182), 14, y + 9);
+  doc.text(doc.splitTextToSize(PDFX(`AI declaration: ${toolsTxt}. Students declare the AI tools they used, and how, in each submission. Micro-project marks are individual: marks for practical sessions attended plus marks for the student's part in the group submission. '-' in marks means not yet evaluated.`), 182), 14, y + 9);
   doc.setTextColor(20);
-  pdfSignatures(doc, y + 14, ['Student', 'Subject teacher', 'Head of Department']);
+  pdfSignatures(doc, y + 18, ['Student', 'Subject teacher', 'Head of Department']);
 }
 function classSheet(doc, studs, D) {
   const batch = store.get('batchFilter', '');
@@ -349,10 +427,10 @@ async function courseRoute(main, id) {
   }
   if (id === 'mygroup') { currentCtx = 'Micro-project group'; await myGroupView(main); return true; }
   if (id === 'marksheet') { currentCtx = 'Student marksheet'; await marksheetView(main, null); return true; }
-  if (id === 'groups' || id.startsWith('group-') || id.startsWith('marksheet-')) {
+  if (id === 'groups' || id.startsWith('group-') || id.startsWith('marksheet-') || id.startsWith('sessions-')) {
     if (!staff) { main.innerHTML = `<div class="wrap"><div class="empty">This page is for teachers. <a href="#home">Go to my tasks</a></div></div>`; return true; }
     currentCtx = 'Teacher: groups and marksheets';
-    if (id === 'groups') await groupsView(main); else if (id.startsWith('group-')) await groupView(main, id.slice(6)); else await marksheetView(main, id.slice(10));
+    if (id === 'groups') await groupsView(main); else if (id.startsWith('group-')) await groupView(main, id.slice(6)); else if (id.startsWith('sessions-')) { currentCtx = 'Teacher: micro-project practical sessions and attendance'; await sessionsView(main, id.slice(9)); } else await marksheetView(main, id.slice(10));
     return true;
   }
   return false;

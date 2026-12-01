@@ -6,12 +6,13 @@ Teachers allot three kinds of activity, each with a submission deadline:
 
 | Activity | Done by | What students submit |
 |---|---|---|
-| **Micro-project** | Group (formed by the teacher) | Summary, report link, GitHub repository, AI declaration. One submission per group; marks count for every member. |
+| **Micro-project** | Group (formed by the teacher) | Summary, report link, GitHub repository, AI declaration. One submission per group, but each member is evaluated individually (see below). |
 | **Assignment** | Individual | Answer, optional report/GitHub link, AI declaration |
 | **Online course** (Infosys Springboard, NPTEL, …) | Individual | Course name, platform, completion date, certificate link and ID |
 
-- **Teachers** form the micro-project groups and allot one of the 20 micro projects from the department list to each group. They allot activities to all students or groups, one batch, or selected students or groups. Then they evaluate submissions, give marks and feedback, or return work for revision.
+- **Teachers** form the micro-project groups and allot a micro project from the list the admin uploads to each group. They allot activities to all students or groups, one batch, or selected students or groups. Then they evaluate submissions, give marks and feedback, or return work for revision.
 - **Students** see their activities and deadlines, use the built-in notes, labs and AI prompts, and submit by the deadline. Late submissions are accepted but marked *Late*.
+- **Micro-project evaluation is individual:** the teacher records each practical session (date, topic) and ticks who attended (*Attendance* on the dashboard). Each member gets attendance marks (sessions attended ÷ sessions held × the attendance part, 40% of the maximum by default and adjustable) plus the submission marks the teacher gives that member for their part in the group submission. Students see their own attendance and marks; the marksheets show both parts.
 - **AI declaration:** every assignment and micro-project submission records the AI tools used (GitHub Copilot, ChatGPT, Claude, Gemini, …) and how they were used, or states that no AI was used. Teachers see it while evaluating, and it is printed on the marksheet.
 - **Marksheets:** each student can view and print their own marksheet (*My marksheet*). Teachers print any student's marksheet, all individual marksheets of a batch, or the class marksheet (a landscape table of every activity, with totals and percentage). Print opens the PDF with the print dialog; it can also be downloaded.
 - **Admin** does everything a teacher does and also sets each user's role (student / teacher / admin), and removes accounts.

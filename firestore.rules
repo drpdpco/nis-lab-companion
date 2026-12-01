@@ -15,8 +15,8 @@ service cloud.firestore {
     function isStaff() { return hasProfile() && profile().role in ['teacher', 'admin']; }
     function groupDoc(gid) { return get(/databases/$(database)/documents/groups/$(gid)).data; }
     function inGroup(gid) { return hasProfile() && gid is string && gid != '' && exists(/databases/$(database)/documents/groups/$(gid)) && request.auth.uid in groupDoc(gid).members; }
-    function noGrades() { return !('marks' in request.resource.data) && !('feedback' in request.resource.data); }
-    function sameGrades() { return request.resource.data.get('marks', null) == resource.data.get('marks', null) && request.resource.data.get('feedback', null) == resource.data.get('feedback', null); }
+    function noGrades() { return !('marks' in request.resource.data) && !('feedback' in request.resource.data) && !('memberMarks' in request.resource.data); }
+    function sameGrades() { return request.resource.data.get('marks', null) == resource.data.get('marks', null) && request.resource.data.get('feedback', null) == resource.data.get('feedback', null) && request.resource.data.get('memberMarks', null) == resource.data.get('memberMarks', null); }
 
     // User profiles. Everyone registers as a student; only an admin can change roles.
     match /users/{uid} {
@@ -47,7 +47,8 @@ service cloud.firestore {
     }
 
     // Activities allotted by teachers (micro-project, assignment, online course).
-    // Students with a profile can read them; only staff create them.
+    // Students with a profile can read them; only staff create them. A micro-project activity
+    // also holds its practical sessions and attendance (sessions, attMarks), written by staff.
     match /assignments/{id} {
       allow read: if hasProfile();
       allow create: if isStaff() && request.resource.data.createdBy == request.auth.uid;
