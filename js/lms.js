@@ -243,8 +243,9 @@ async function refreshAccess() {
   } catch {}
   ACCESS = {labs}; return ACCESS;
 }
-const canOpen = id => isStaff(ME) || ACCESS.labs.has(id);
-const lockedHtml = () => `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Not open yet</span></div><h1>This page is not open for you</h1><p class="lede">Notes and labs open when your teacher allots the related assignment, micro project or course to you. Everything allotted to you is under My activities.</p><div class="row"><a class="btn primary" href="#home">Go to my activities</a></div></header></div>`;
+/* built-in lab pages are switched off: the app shows only what the admin uploads */
+const canOpen = id => false;
+const lockedHtml = () => `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Not available</span></div><h1>This page is not available</h1><p class="lede">${isStaff(ME) ? 'Assignments and micro projects come only from the list the admin uploads.' : 'Everything allotted to you by your teacher is under My activities.'}</p><div class="row"><a class="btn primary" href="#home">${isStaff(ME) ? 'Go to the dashboard' : 'Go to my activities'}</a></div></header></div>`;
 function subState(a, s) {
   if (s?.status === 'graded') return {k: 'graded', label: `Evaluated ${s.marks}/${a.maxMarks}`, chip: 'ok'};
   if (s?.status === 'returned') return {k: 'returned', label: 'Returned for revision', chip: 'bad'};
@@ -349,7 +350,7 @@ async function workView(main, id) {
   const headHtml = `<header class="vhead"><div class="eyebrow"><a href="#home">My activities</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>`;
   if (a.group && !g) { main.innerHTML = `<div class="wrap">${headHtml}</header><div class="verdict idle">This is a group activity, and your teacher has not added you to a micro-project group yet.</div></div>`; return; }
   const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded';
-  const mp = g ? mpItem(g.mp) : null; const lab = a.group ? mp?.lab : catalogItem(a.taskId)?.link;
+  const mp = g ? mpItem(g.mp) : null; const lab = '';
   /* files from the admin's list (the assignment, or the group's micro project) plus the teacher's own */
   const src0 = a.group ? mp : CATALOG_ITEMS.find(i => i.id === a.catalogId);
   const fileView = {attachments: [...(src0?.attachments || []), ...(a.attachments || [])], links: [...(src0?.links || []), ...(a.links || [])]};
@@ -541,7 +542,7 @@ async function reviewView(main, id) {
     const s = sel && sm[sel];
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
       <div class="row small muted"><span>${esc(targetLabel(a))}</span><span>· Deadline ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
-      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button><button class="btn del" id="rvDel">Delete this activity</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the related lab</a>` : ''}</div></header>
+      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button><button class="btn del" id="rvDel">Delete this activity</button></div></header>
       ${catSrc ? attachmentsHtml(catSrc, false, G ? 'Micro-project files from the list (each group sees its own micro project)' : 'Files from the assignment list (uploaded by the admin)') : ''}
       ${attachmentsHtml(a, true)}
       ${G ? '<p class="small muted">Group activity: one submission per group. Marks you give count for every member of the group.</p>' : ''}
@@ -669,13 +670,11 @@ function renderNav() {
     /* students: only their own work, and the notes and labs of what was allotted to them */
     const labs = TASKS.filter(t => ACCESS.labs.has(t.id));
     $('#side').innerHTML = `
-      <div class="navgroup"><div class="lbl">My work</div>${link('home', 'My activities') + link('mygroup', 'My group') + link('marksheet', 'My marksheet') + link('profile', 'My profile')}</div>
-      <div class="navgroup"><div class="lbl">Notes and labs for my activities</div>${labs.length ? labs.map(t => link(t.id, t.nav, '', true)).join('') : '<p class="small muted" style="padding:0 10px;margin:0">These appear when your teacher allots an assignment, micro project or course to you.</p>'}</div>`;
+      <div class="navgroup"><div class="lbl">My work</div>${link('home', 'My activities') + link('mygroup', 'My group') + link('marksheet', 'My marksheet') + link('profile', 'My profile')}</div>`;
     return;
   }
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>
-    ${(() => { const used = new Set(CATALOG_ITEMS.map(i => i.lab).filter(Boolean)); const labs = TASKS.filter(t => used.has(t.id)); return labs.length ? `<div class="navgroup"><div class="lbl">Labs linked in the list</div>${labs.map(t => link(t.id, t.nav)).join('')}</div>` : ''; })()}`;
+    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>`;
 }
 function closeMenu() { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
 $('#menuBtn').onclick = () => { const o = !$('#side').classList.contains('open'); $('#side').classList.toggle('open', o); $('#scrim').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', String(o)); };
@@ -720,7 +719,7 @@ async function route() {
     else if (id === 'profile') { await profileView(main); }
     else if (id.startsWith('work-')) { await workView(main, id.slice(5)); const a = main.querySelector('h1'); currentCtx = 'Working on the assigned task: ' + (a ? a.textContent : ''); }
     else if (id.startsWith('review-')) { currentCtx = 'Reviewing submissions'; await reviewView(main, id.slice(7)); }
-    else if (!isStaff(ME) && !canOpen(id)) { currentCtx = 'Student activities'; main.innerHTML = lockedHtml(); }
+    else if (!canOpen(id)) { currentCtx = 'Student activities'; main.innerHTML = lockedHtml(); }
     else {
       const v = VIEWS[id] || VIEWS.library; const t = TASKS.find(x => x.id === id);
       main.innerHTML = v.html(t);

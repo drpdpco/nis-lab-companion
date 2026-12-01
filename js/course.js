@@ -67,7 +67,7 @@ async function groupDetail(main, g, staff) {
       <p class="task">${mp ? `<b>Micro project ${esc(String(mp.no ?? ''))}:</b> ${esc(mp.title)}` : esc(g.mp === 'custom' ? (g.mpTitle || '') : 'Micro project not allotted yet.')}</p>
       ${mp?.description ? `<p class="lede" style="white-space:pre-wrap">${esc(mp.description)}</p>` : ''}
       <div class="row small muted"><span>Guide: <b>${esc(g.guideName || '—')}</b></span></div>
-      <div class="row">${mp?.lab ? `<a class="btn" href="#${esc(mp.lab)}">Open the related lab and notes</a>` : ''}${staff ? '<button class="btn" id="gdEdit">Edit group</button>' : ''}</div></header>
+      <div class="row">${staff ? '<button class="btn" id="gdEdit">Edit group</button>' : ''}</div></header>
     ${mp ? attachmentsHtml(mp, false, 'Micro-project files from the list') : ''}
     ${sec('Members', 'Group members', `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th>${staff ? '<th></th>' : ''}</tr></thead><tbody>${(g.memberInfo || []).map(m => `<tr><td class="mono">${esc(m.roll || '')}</td><td>${esc(m.name || '')}${m.uid === ME.uid ? ' <span class="small muted">(you)</span>' : ''}</td>${staff ? `<td><a class="btn sm" href="#marksheet-${esc(m.uid)}">Marksheet</a></td>` : ''}</tr>`).join('')}</tbody></table></div>`)}
     ${sec('Group activity', 'Micro-project submissions', mine.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Deadline</th><th>Status</th><th class="num">Marks</th><th></th></tr></thead><tbody>${mine.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s); return `<tr><td>${esc(a.title)}</td><td class="small">${esc(fmtDate(a.due))}</td><td><span class="chip ${st.chip}">${esc(st.label)}</span>${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="num">${s?.status === 'graded' ? esc(s.marks + '/' + a.maxMarks) : '—'}</td><td><a class="btn sm" href="#${staff ? 'review-' : 'work-'}${esc(a.id)}"${staff ? ` data-pickg="${esc(g.id)}"` : ''}>${staff ? 'Review' : 'Open'}</a></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No micro-project activity allotted to this group yet.</div>')}
@@ -158,7 +158,7 @@ async function catalogView(main) {
   };
   const editorHtml = () => { const e = editing; const M = e.kind === 'microproject';
     return `<form class="card stack" id="ceForm" novalidate><h2>${e.id ? 'Edit' : 'Add'} ${M ? 'micro project' : 'assignment'}</h2>
-      <div class="grid3"><label class="f"><span class="req">Number</span><input type="number" id="ceNo" min="1" value="${esc(String(e.no ?? ''))}"></label><label class="f"><span class="req">Default marks</span><input type="number" id="ceMarks" min="1" max="100" value="${esc(String(e.marks ?? (M ? 25 : 10)))}"></label><label class="f">Related lab in this app<select id="ceLab"><option value="">None</option>${TASKS.filter(t => t.g !== 'Other').map(t => `<option value="${t.id}"${e.lab === t.id ? ' selected' : ''}>${esc(t.nav)}</option>`).join('')}</select></label></div>
+      <div class="grid3"><label class="f"><span class="req">Number</span><input type="number" id="ceNo" min="1" value="${esc(String(e.no ?? ''))}"></label><label class="f"><span class="req">Default marks</span><input type="number" id="ceMarks" min="1" max="100" value="${esc(String(e.marks ?? (M ? 25 : 10)))}"></label></div>
       <label class="f"><span class="req">Title</span><input type="text" id="ceTitle" maxlength="400" value="${esc(e.title || '')}"></label>
       <label class="f">Description / questions for students<textarea id="ceDesc" rows="5" maxlength="8000">${esc(e.description || '')}</textarea></label>
       <div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-ceco="${c}" ${(e.co || []).includes(c) ? 'checked' : ''}> ${c}</label>`).join('')}</div>
@@ -188,7 +188,7 @@ async function catalogView(main) {
     });
     if (!editing) return;
     $$('[data-cerm]').forEach(b => b.onclick = () => { removed.push(b.dataset.cerm); keep(); editing.attachments = editing.attachments.filter(f => f.id !== b.dataset.cerm); render(); });
-    const keep = () => { editing.no = $('#ceNo').value; editing.marks = $('#ceMarks').value; editing.lab = $('#ceLab').value; editing.title = $('#ceTitle').value; editing.description = $('#ceDesc').value; editing.co = $$('[data-ceco]').filter(c => c.checked).map(c => c.dataset.ceco); editing.links = parseLinks($('#ceLinks').value); };
+    const keep = () => { editing.no = $('#ceNo').value; editing.marks = $('#ceMarks').value; editing.title = $('#ceTitle').value; editing.description = $('#ceDesc').value; editing.co = $$('[data-ceco]').filter(c => c.checked).map(c => c.dataset.ceco); editing.links = parseLinks($('#ceLinks').value); };
     $('#ceCancel').onclick = () => { editing = null; render(); };
     $('#ceForm').addEventListener('submit', async ev => {
       ev.preventDefault(); keep(); const err = $('#ceErr'); const fail = m => { err.textContent = m; err.hidden = false; };
@@ -201,7 +201,7 @@ async function catalogView(main) {
       const b = $('#ceSave'); b.disabled = true;
       try {
         const up = files.length ? await uploadAll(files, t => { b.textContent = t; }) : [];
-        const data = {kind: editing.kind, no: +editing.no, title: editing.title.trim(), description: editing.description.trim(), co: editing.co, marks: +editing.marks, lab: editing.lab, attachments: [...editing.attachments, ...up], links: editing.links, updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
+        const data = {kind: editing.kind, no: +editing.no, title: editing.title.trim(), description: editing.description.trim(), co: editing.co, marks: +editing.marks, lab: '', attachments: [...editing.attachments, ...up], links: editing.links, updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
         await API.saveCatalog(editing.id, data); if (removed.length) await API.deleteFiles(removed).catch(() => {});
         await refreshCatalog(); toast('Saved. Teachers can see it now.'); editing = null; render();
       } catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Save'; }
