@@ -30,7 +30,7 @@ async function pwHash(email, pw) {
 }
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const Demo = {
-  mode: 'demo', KEY: 'nis-demo-db', SKEY: 'nis-demo-session',
+  mode: 'demo', KEY: 'nis-demo-db-v2', SKEY: 'nis-demo-session-v2',
   read() { try { return JSON.parse(localStorage.getItem(this.KEY)); } catch { return null; } },
   write() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch { toast('This browser blocked local storage, so demo data will not be kept.'); } },
   async init() {
@@ -44,30 +44,25 @@ const Demo = {
         await mk('stu1', 'Aarav Shinde', 'aarav@demo.nis', 'student', '01', 'CO5I-A'),
         await mk('stu2', 'Sneha Pawar', 'sneha@demo.nis', 'student', '02', 'CO5I-A'),
         await mk('stu3', 'Omkar Jadhav', 'omkar@demo.nis', 'student', '03', 'CO5I-B')];
+      const T = {createdBy: 'teach1', createdByName: 'Prof. S. Kulkarni'};
       const A = [
-        {id: 'demoA1', taskId: 'a-caesar', title: 'Caesar cipher: HELLO with a shift of 3', instructions: 'Encrypt HELLO with shift 3. Show the formula and the working for every letter, then explain two weaknesses of the Caesar cipher.', co: ['CO3'], due: day(5), maxMarks: 10, group: false, target: {type: 'all'}, createdBy: 'teach1', createdByName: 'Prof. S. Kulkarni', createdAt: now - 3e5},
-        {id: 'demoA2', taskId: 'mp-image', title: 'Micro project: image steganography with encryption', instructions: 'Work in your group. Build the image steganography system, test it with three images, measure PSNR, and submit a link to your report and code.', co: ['CO3', 'CO4'], due: day(14), maxMarks: 25, group: true, target: {type: 'batch', batch: 'CO5I-A'}, createdBy: 'teach1', createdByName: 'Prof. S. Kulkarni', createdAt: now - 2e5},
-        {id: 'demoA3', taskId: 'a-attacks', title: 'Active and passive security attacks', instructions: 'Explain the difference with a comparison table and give two examples of each. Use the attack simulator and include one observation from it.', co: ['CO1', 'CO4'], due: day(-1), maxMarks: 10, group: false, target: {type: 'all'}, createdBy: 'teach1', createdByName: 'Prof. S. Kulkarni', createdAt: now - 1e5}];
-      const S = [{id: 'demoA1_stu1', assignmentId: 'demoA1', studentId: 'stu1', studentName: 'Aarav Shinde', roll: '01', batch: 'CO5I-A', answer: 'C = (P + k) mod 26 with k = 3\nH(7) → 10 → K\nE(4) → 7 → H\nL(11) → 14 → O\nL(11) → 14 → O\nO(14) → 17 → R\nCiphertext: KHOOR\n\nWeaknesses: only 25 keys, so brute force is instant; letter frequencies are preserved (LL → OO).', link: '', members: '', aiLog: 'Asked the AI tutor to explain the formula, then checked my answer with the Caesar lab.', status: 'submitted', submittedAt: now - 5e4}];
+        {id: 'demoA1', kind: 'assignment', taskId: 'a-caesar', title: 'Caesar cipher: HELLO PDPOLY with a shift of 3', instructions: 'Encrypt "HELLO PDPOLY" with shift 3. Show the formula and the working for every letter, then explain two weaknesses of the Caesar cipher.', co: ['CO3'], due: day(5), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 4e5},
+        {id: 'demoA2', kind: 'microproject', taskId: 'microproject', title: 'Micro-project', instructions: KINDS.microproject.task, co: ['CO1', 'CO2', 'CO3', 'CO4', 'CO5'], due: day(20), maxMarks: 25, group: true, target: {type: 'all'}, ...T, createdAt: now - 3e5},
+        {id: 'demoA3', kind: 'assignment', taskId: 'a-attacks', title: 'Active and passive security attacks', instructions: 'Explain the difference with a comparison table and give two examples of each. Use the attack simulator and include one observation from it.', co: ['CO1', 'CO4'], due: day(-2), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 2e5},
+        {id: 'demoA4', kind: 'course', taskId: 'courses', title: KINDS.course.title, instructions: KINDS.course.task, co: ['CO1', 'CO2', 'CO3', 'CO4', 'CO5'], due: day(30), maxMarks: 10, group: false, target: {type: 'all'}, ...T, createdAt: now - 1e5}];
+      const S = [
+        {id: 'demoA1_stu1', assignmentId: 'demoA1', studentId: 'stu1', studentName: 'Aarav Shinde', roll: '01', batch: 'CO5I-A', answer: 'C = (P + k) mod 26 with k = 3\nHELLO PDPOLY → KHOOR SGSROB\n\nWeaknesses: only 25 keys, so brute force is instant; letter frequencies are preserved (LL → OO).', link: '', repo: 'https://github.com/example/caesar-c', aiTools: ['GitHub Copilot'], aiLog: 'Copilot suggested the C loop for shifting letters; I tested it with HELLO PDPOLY and checked the answer in the Caesar lab.', status: 'graded', marks: 9, feedback: 'Correct. Add the decryption output too.', gradedAt: now - 2e4, gradedByName: 'Prof. S. Kulkarni', submittedAt: now - 9e4},
+        {id: 'demoA3_stu2', assignmentId: 'demoA3', studentId: 'stu2', studentName: 'Sneha Pawar', roll: '02', batch: 'CO5I-A', answer: 'Passive attacks only observe (eavesdropping, traffic analysis). Active attacks change data or service (masquerade, replay, modification, DoS).', link: '', repo: '', aiTools: [], aiNone: true, aiLog: '', status: 'submitted', submittedAt: now - 3e4}];
       this.d = {users: Object.fromEntries(users.map(u => [u.uid, u])), assignments: Object.fromEntries(A.map(a => [a.id, a])), submissions: Object.fromEntries(S.map(s => [s.id, s]))};
-      this.write();
+      this.seedGroups(); this.write();
     }
-    if (!this.d.meta) this.seedCourse();
     try { this.uid = localStorage.getItem(this.SKEY); } catch { this.uid = null; }
   },
-  seedCourse() {
-    const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) - 21);
-    const start = isoLocal(mon), now = Date.now(), U = this.d.users;
-    this.d.meta = {plan: {start, weeks: DEFAULT_PLAN.map(w => ({...w, co: [...w.co]}))}};
-    const info = ids => ids.filter(id => U[id]).map(id => ({uid: id, name: U[id].name, roll: U[id].roll || ''}));
+  seedGroups() {
+    const now = Date.now(), U = this.d.users; const info = ids => ids.filter(id => U[id]).map(id => ({uid: id, name: U[id].name, roll: U[id].roll || ''}));
     this.d.groups = {
-      demoG1: {id: 'demoG1', name: 'Group A1 – Cipher Squad', batch: 'CO5I-A', members: ['stu1', 'stu2'].filter(id => U[id]), memberInfo: info(['stu1', 'stu2']), mp: 2, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now},
-      demoG2: {id: 'demoG2', name: 'Group B1 – Rail Runners', batch: 'CO5I-B', members: ['stu3'].filter(id => U[id]), memberInfo: info(['stu3']), mp: 19, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now}};
-    const P = (gid, week, status, done, remark) => ({id: gid + '_w' + week, groupId: gid, groupName: this.d.groups[gid].name, week, members: this.d.groups[gid].members, done, next: '', hours: 4, status, submittedBy: this.d.groups[gid].members[0], submittedByName: U[this.d.groups[gid].members[0]]?.name || '', submittedAt: now - (4 - week) * 6048e5, ...(remark ? {remark, reviewedByName: 'Prof. S. Kulkarni', reviewedAt: now - (4 - week) * 5e8} : {})});
-    this.d.progress = Object.fromEntries([P('demoG1', 1, 'approved', 'Formed the group, compared micro projects 1, 2 and 12, chose image steganography.', 'Good start.'), P('demoG1', 2, 'approved', 'Wrote the proposal: aim, plan of work, resources (Python, Pillow, AES).', 'Proposal approved.'), P('demoG1', 3, 'submitted', 'Literature survey: LSB, PSNR, AES-GCM. Collected 4 references.'), P('demoG2', 1, 'returned', 'Chose rail fence.', 'Add your plan of work and the C compiler you will use.')].map(p => [p.id, p]));
-    if (this.d.assignments.demoA2) { this.d.assignments.demoA2.target = {type: 'groups', groupIds: ['demoG1']}; }
-    for (const a of Object.values(this.d.assignments)) if (!a.week) a.week = Math.min(15, Math.max(1, Math.floor((new Date(a.due + 'T00:00:00') - mon) / 6048e5) + 1));
-    this.write();
+      demoG1: {id: 'demoG1', name: 'Group A1 – Cipher Squad', batch: 'CO5I-A', members: ['stu1', 'stu2'], memberInfo: info(['stu1', 'stu2']), mp: 2, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now},
+      demoG2: {id: 'demoG2', name: 'Group B1 – Rail Runners', batch: 'CO5I-B', members: ['stu3'], memberInfo: info(['stu3']), mp: 19, mpTitle: '', guide: 'teach1', guideName: 'Prof. S. Kulkarni', createdAt: now}};
   },
   pub(u) { if (!u) return null; const {pw, ...rest} = u; return rest; },
   onAuth(cb) { this.cb = cb; cb(this.pub(this.d.users[this.uid])); },
@@ -94,22 +89,17 @@ const Demo = {
     for (const g of Object.values(this.d.groups || {})) if ((g.members || []).includes(uid)) { g.members = g.members.filter(x => x !== uid); g.memberInfo = (g.memberInfo || []).filter(m => m.uid !== uid); }
     this.write();
   },
-  async getPlan() { return this.d.meta?.plan || null; },
-  async savePlan(p) { this.d.meta = this.d.meta || {}; this.d.meta.plan = p; this.write(); },
   async listGroups() { return Object.values(this.d.groups || {}); },
   async saveGroup(id, data) {
     this.d.groups = this.d.groups || {}; id = id || 'g' + rid(); this.d.groups[id] = {...data, id};
-    for (const c of [this.d.progress || {}, this.d.submissions]) for (const x of Object.values(c)) if (x.groupId === id) { x.members = data.members; x.groupName = data.name; }
+    for (const x of Object.values(this.d.submissions)) if (x.groupId === id) { x.members = data.members; x.groupName = data.name; }
     this.write(); return id;
   },
   async deleteGroup(id) {
     delete this.d.groups[id];
-    for (const c of [this.d.progress || {}, this.d.submissions]) for (const k of Object.keys(c)) if (c[k].groupId === id) delete c[k];
+    for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].groupId === id) delete this.d.submissions[k];
     this.write();
   },
-  async listProgress(f = {}) { return Object.values(this.d.progress || {}).filter(p => (!f.groupId || p.groupId === f.groupId) && (!f.member || (p.members || []).includes(f.member))); },
-  async saveProgress(id, data) { this.d.progress = this.d.progress || {}; this.d.progress[id] = {...(this.d.progress[id] || {}), ...data, id}; this.write(); },
-  async reviewProgress(id, patch) { Object.assign(this.d.progress[id], patch); this.write(); },
   async listRemoved() { return Object.values(this.d.removed || {}).map(({saved, ...r}) => r).sort((a, b) => b.removedAt - a.removedAt); },
   async restoreUser(uid) { const r = this.d.removed?.[uid]; if (!r) return; this.d.users[uid] = {...r.saved, role: 'student'}; delete this.d.removed[uid]; this.write(); },
   async listAssignments() { return Object.values(this.d.assignments).sort((a, b) => b.createdAt - a.createdAt); },
@@ -162,19 +152,14 @@ const Fire = {
     gs.docs.forEach(d => { const g = d.data(); b.update(d.ref, {members: (g.members || []).filter(x => x !== uid), memberInfo: (g.memberInfo || []).filter(m => m.uid !== uid)}); });
     await b.commit();
   },
-  async getPlan() { const d = await this.fs.collection('meta').doc('plan').get(); return d.exists ? d.data() : null; },
-  savePlan(p) { return this.fs.collection('meta').doc('plan').set(p); },
   async listGroups() { const s = await this.fs.collection('groups').get(); return s.docs.map(d => ({id: d.id, ...d.data()})); },
-  async groupDocs(id) { const [p, s] = await Promise.all([this.fs.collection('progress').where('groupId', '==', id).get(), this.fs.collection('submissions').where('groupId', '==', id).get()]); return [...p.docs, ...s.docs]; },
+  async groupDocs(id) { const s = await this.fs.collection('submissions').where('groupId', '==', id).get(); return s.docs; },
   async saveGroup(id, data) {
     const ref = id ? this.fs.collection('groups').doc(id) : this.fs.collection('groups').doc(); await ref.set(data);
     if (id) { const docs = await this.groupDocs(id); for (let i = 0; i < docs.length; i += 400) { const b = this.fs.batch(); docs.slice(i, i + 400).forEach(d => b.update(d.ref, {members: data.members, groupName: data.name})); await b.commit(); } }
     return ref.id;
   },
   async deleteGroup(id) { const docs = await this.groupDocs(id); const b = this.fs.batch(); docs.forEach(d => b.delete(d.ref)); b.delete(this.fs.collection('groups').doc(id)); await b.commit(); },
-  async listProgress(f = {}) { let q = this.fs.collection('progress'); if (f.groupId) q = q.where('groupId', '==', f.groupId); if (f.member) q = q.where('members', 'array-contains', f.member); const s = await q.get(); return s.docs.map(d => ({id: d.id, ...d.data()})); },
-  saveProgress(id, data) { return this.fs.collection('progress').doc(id).set(data, {merge: true}); },
-  reviewProgress(id, patch) { return this.fs.collection('progress').doc(id).update(patch); },
   async listRemoved() { const s = await this.fs.collection('removed').get(); return s.docs.map(d => ({uid: d.id, ...d.data()})).sort((a, b) => b.removedAt - a.removedAt); },
   restoreUser(uid) { return this.fs.collection('removed').doc(uid).delete(); },
   async listAssignments() { const s = await this.fs.collection('assignments').get(); return s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.createdAt - a.createdAt); },
@@ -190,29 +175,29 @@ let ME = null;
 
 /* ---------- helpers on assignments ---------- */
 const CATALOG = [...TASKS.map(t => ({id: t.id, label: (t.kind === 'Assignment' ? 'A' + t.num : t.kind === 'Micro project' ? 'MP' + t.num : 'Other') + ' · ' + t.nav, title: t.title, task: t.task, co: t.co, group: t.kind === 'Micro project', marks: t.kind === 'Micro project' ? 25 : 10})),
-  ...BANK.map((b, i) => ({id: b.id, label: 'Bank ' + (i + 1) + ' · ' + b.co + ' · ' + short(b.t, 48), title: short(b.t, 80), task: b.t, co: [b.co], group: false, marks: 10})),
-  ...MP_LIST.map(m => ({id: 'mpl-' + m.n, link: m.lab, label: 'MP ' + m.n + ' · ' + short(m.title, 60), title: 'Micro project ' + m.n + ': ' + short(m.title, 80), task: m.title, co: m.co, group: true, marks: 25}))];
+  ...BANK.map((b, i) => ({id: b.id, label: 'Bank ' + (i + 1) + ' · ' + b.co + ' · ' + short(b.t, 48), title: short(b.t, 80), task: b.t, co: [b.co], group: false, marks: 10}))];
 CATALOG.forEach(c => { if (c.link === undefined) c.link = c.id; });
 const catalogItem = id => CATALOG.find(c => c.id === id);
-/* micro-project groups, cached after sign-in */
+/* micro-project groups (formed by the teacher), cached after sign-in */
 let GROUPS = [], groupsLoaded = false;
 async function refreshGroups() { try { GROUPS = (await API.listGroups()).sort((a, b) => String(a.batch).localeCompare(String(b.batch)) || String(a.name).localeCompare(String(b.name), undefined, {numeric: true})); } catch { GROUPS = []; } groupsLoaded = true; return GROUPS; }
 const myGroup = u => u && GROUPS.find(g => (g.members || []).includes(u.uid));
-const targets = (a, u) => !a.target || a.target.type === 'all' || (a.target.type === 'batch' && (u.batch || '').trim().toLowerCase() === (a.target.batch || '').trim().toLowerCase()) || (a.target.type === 'students' && (a.target.studentIds || []).includes(u.uid)) || (a.target.type === 'groups' && (a.target.groupIds || []).some(gid => (GROUPS.find(g => g.id === gid)?.members || []).includes(u.uid)));
-const targetLabel = a => !a.target || a.target.type === 'all' ? 'All students' : a.target.type === 'batch' ? 'Batch ' + a.target.batch : a.target.type === 'groups' ? (a.target.groupIds || []).length + ' selected groups' : (a.target.studentIds || []).length + ' selected students';
-/* a group task reaches a group if it targets the group itself or any of its members */
-const groupTargeted = (a, g) => a.target?.type === 'groups' ? (a.target.groupIds || []).includes(g.id) : (g.memberInfo || g.members.map(uid => ({uid}))).some(m => targets(a, {uid: m.uid, batch: g.batch}));
-/* this student's submission for each task: their own for individual work, their group's for group work */
+/* which groups a micro-project activity reaches: all groups, groups of one batch, or selected groups */
+const groupTargeted = (a, g) => { const t = a.target; if (!t || t.type === 'all') return true; if (t.type === 'batch') return (g.batch || '').trim().toLowerCase() === (t.batch || '').trim().toLowerCase(); if (t.type === 'groups') return (t.groupIds || []).includes(g.id); if (t.type === 'students') return (g.members || []).some(id => (t.studentIds || []).includes(id)); return false; };
+/* whether an activity is allotted to student u: individual activities by target, micro-projects through u's group */
+const targets = (a, u) => { if (a.group) { const g = myGroup(u); return !!g && groupTargeted(a, g); } const t = a.target; return !t || t.type === 'all' || (t.type === 'batch' && (u.batch || '').trim().toLowerCase() === (t.batch || '').trim().toLowerCase()) || (t.type === 'students' && (t.studentIds || []).includes(u.uid)); };
+const targetLabel = a => { const t = a.target, w = a.group ? 'groups' : 'students'; return !t || t.type === 'all' ? 'All ' + w : t.type === 'batch' ? 'Batch ' + t.batch : t.type === 'groups' ? (t.groupIds || []).length + ' selected groups' : (t.studentIds || []).length + ' selected students'; };
+/* this student's submission for each activity: their own, or their group's for a micro-project */
 async function mySubMap(as) {
   const [ind, grp] = await Promise.all([API.listSubmissions({studentId: ME.uid}), API.listSubmissions({member: ME.uid})]); const g = myGroup(ME); const m = {};
   for (const a of as) m[a.id] = a.group ? (g ? grp.find(s => s.id === a.id + '_' + g.id) : null) : ind.find(s => s.assignmentId === a.id);
   return m;
 }
 function subState(a, s) {
-  if (s?.status === 'graded') return {k: 'graded', label: `Graded ${s.marks}/${a.maxMarks}`, chip: 'ok'};
+  if (s?.status === 'graded') return {k: 'graded', label: `Evaluated ${s.marks}/${a.maxMarks}`, chip: 'ok'};
   if (s?.status === 'returned') return {k: 'returned', label: 'Returned for revision', chip: 'bad'};
   if (s?.status === 'submitted') return {k: 'submitted', label: 'Submitted', chip: 'key'};
-  if (a.due && a.due < today()) return {k: 'late', label: 'Overdue', chip: 'bad'};
+  if (a.due && a.due < today()) return {k: 'late', label: 'Deadline passed', chip: 'bad'};
   return {k: 'todo', label: 'Not submitted', chip: ''};
 }
 const roleChip = r => `<span class="role ${esc(r)}">${esc(r)}</span>`;
@@ -231,186 +216,225 @@ async function saveFile(filename, data) {
 
 /* ---------- LMS views ---------- */
 const LMS = {};
+const daysLeft = due => { if (!due) return ''; const d = Math.round((new Date(due + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); return d < 0 ? 'deadline passed' : d === 0 ? 'due today' : d === 1 ? '1 day left' : d + ' days left'; };
 
 /* Student dashboard */
 async function studentHome(main) {
-  loading(main, 'your tasks');
-  await ensurePlan();
+  loading(main, 'your activities'); await refreshGroups();
   const as = await API.listAssignments();
   const mine = as.filter(a => targets(a, ME)); const sm = await mySubMap(mine);
   const st = mine.map(a => ({a, s: sm[a.id], st: subState(a, sm[a.id])}));
-  const g = myGroup(ME), cw = currentWeek(), wk = cw >= 1 && cw <= TOTAL_WEEKS ? PLAN.weeks[cw - 1] : null;
-  const gp = g ? await API.listProgress({member: ME.uid}).catch(() => []) : []; const thisP = g && cw ? gp.find(p => p.groupId === g.id && +p.week === cw) : null;
-  const order = {returned: 0, late: 1, todo: 2, submitted: 3, graded: 4}; st.sort((x, y) => order[x.st.k] - order[y.st.k] || String(x.a.due).localeCompare(String(y.a.due)));
-  const graded = st.filter(x => x.st.k === 'graded'); const got = graded.reduce((n, x) => n + (+x.s.marks || 0), 0), max = graded.reduce((n, x) => n + (+x.a.maxMarks || 0), 0);
-  const coDone = c => mine.filter(a => a.co?.includes(c));
+  const order = {returned: 0, todo: 1, late: 2, submitted: 3, graded: 4}; st.sort((x, y) => order[x.st.k] - order[y.st.k] || String(x.a.due).localeCompare(String(y.a.due)));
+  const g = myGroup(ME); const got = st.filter(x => x.st.k === 'graded').reduce((n, x) => n + (+x.s.marks || 0), 0), max = st.reduce((n, x) => n + (+x.a.maxMarks || 0), 0);
   main.innerHTML = `<div class="wrap">
     <header class="vhead"><div class="eyebrow"><span>My work</span>${roleChip(ME.role)}</div><h1>Hello, ${esc(ME.name || 'student')}</h1>
-      <p class="lede">${ME.roll ? 'Roll ' + esc(ME.roll) + ' · ' : ''}${ME.batch ? 'Batch ' + esc(ME.batch) : 'Add your batch in your profile so batch assignments reach you.'}</p></header>
-    <div class="stats"><div class="stat"><b>${st.filter(x => ['todo', 'late', 'returned'].includes(x.st.k)).length}</b><span>To do</span></div><div class="stat${st.some(x => x.st.k === 'late') ? ' warn' : ''}"><b>${st.filter(x => x.st.k === 'late').length}</b><span>Overdue</span></div><div class="stat"><b>${st.filter(x => x.st.k === 'submitted').length}</b><span>Awaiting marks</span></div><div class="stat"><b>${max ? got + '/' + max : '—'}</b><span>Marks so far</span></div></div>
+      <p class="lede">${ME.roll ? 'Roll ' + esc(ME.roll) + ' · ' : ''}${ME.batch ? 'Batch ' + esc(ME.batch) : 'Add your batch in your profile so batch activities reach you.'}</p></header>
+    <div class="stats"><div class="stat"><b>${st.filter(x => ['todo', 'returned'].includes(x.st.k)).length}</b><span>To submit</span></div><div class="stat${st.some(x => x.st.k === 'late') ? ' warn' : ''}"><b>${st.filter(x => x.st.k === 'late').length}</b><span>Deadline passed</span></div><div class="stat"><b>${st.filter(x => x.st.k === 'submitted').length}</b><span>Awaiting evaluation</span></div><div class="stat"><b>${got}/${max}</b><span>Marks so far</span></div></div>
     <div class="grid2">
-      <div class="card stack"><span class="small muted">${wk ? 'This week · Week ' + cw + ' of ' + TOTAL_WEEKS + ' · ' + esc(rangeLabel(cw)) : 'Weekly plan'}</span><h3>${wk ? esc(wk.title) : 'See the 15-week plan'}</h3>${wk ? `<p class="small">${esc(wk.topics || '')}</p>` : ''}<div class="row"><a class="btn" href="#weeks">Open the weekly plan</a></div></div>
-      <div class="card stack"><span class="small muted">My micro-project group</span>${g ? `<h3>${esc(g.name)}</h3><p class="small">${esc(mpShort(g.mp, 90) === 'Not allocated' && g.mpTitle ? g.mpTitle : mpShort(g.mp, 90))}</p><div class="row">${wk ? `<span class="small">Week ${cw} progress:</span>${progChip(thisP)}` : ''}<a class="btn primary" href="#mygroup">Progress log</a></div>` : '<p class="small muted">You are not in a group yet. Your teacher will add you.</p>'}</div></div>
-    ${sec('Assigned by your teachers', 'My tasks', st.length ? `<div class="tasklist">${st.map(({a, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(a.title)}</h3><div class="meta">${weekOfAssignment(a) ? `<span class="chip">W${weekOfAssignment(a)}</span>` : ''}${coChips(a.co)}<span>Due ${esc(fmtDate(a.due))}</span><span>· ${esc(String(a.maxMarks))} marks</span>${a.group ? '<span class="chip">Group</span>' : ''}<span>· ${esc(a.createdByName || '')}</span></div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span><a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${['todo', 'late'].includes(st.k) ? 'Start' : st.k === 'returned' ? 'Revise' : 'View'}</a></div></div>`).join('')}</div>`
-      : `<div class="empty">No tasks assigned to you yet. Meanwhile, explore the <a href="#library">learning library</a>.</div>`)}
-    ${sec('Course outcomes', 'COs in your assigned work', `<div class="card colist">${Object.keys(CO).map(c => { const t = coDone(c), g = t.filter(a => sm[a.id]?.status === 'graded').length; return `<div class="coitem"><span class="code">${c}</span><span>${esc(CO[c])}<br><span class="small muted">${g} of ${t.length} assigned tasks graded</span></span><span class="stack" style="gap:4px"><div class="bar ok"><i style="width:${t.length ? g / t.length * 100 : 0}%"></i></div></span></div>`; }).join('')}</div>`)}
+      <div class="card stack"><span class="small muted">My micro-project group</span>${g ? `<h3>${esc(g.name)}</h3><p class="small">${esc(groupMpText(g, 110))}</p><div class="row"><a class="btn" href="#mygroup">Open my group</a></div>` : '<p class="small muted">Your teacher has not added you to a group yet. Micro-projects are done in groups formed by the teacher.</p>'}</div>
+      <div class="card stack"><span class="small muted">My marksheet</span><h3>${got} / ${max} marks</h3><p class="small">Micro-project, assignments and online courses, with the marks your teacher has given.</p><div class="row"><a class="btn primary" href="#marksheet">View and print</a></div></div></div>
+    ${sec('Allotted by your teachers', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(a.title)}</h3><div class="meta">${kindChip(a)}<span>${esc(KINDS[kindOf(a)].who)}</span><span>· Deadline ${esc(fmtDate(a.due))}${['todo', 'returned'].includes(st.k) ? ' (' + daysLeft(a.due) + ')' : ''}</span><span>· ${esc(String(a.maxMarks))} marks</span>${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span><a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${['todo', 'late'].includes(st.k) ? 'Submit' : st.k === 'returned' ? 'Revise' : 'View'}</a></div></div>`).join('')}</div>`
+      : `<div class="empty">No activities allotted to you yet. Meanwhile, explore the <a href="#library">learning library</a>.</div>`)}
   </div>`;
 }
 
-/* Student: one assignment */
+/* Student: one activity */
 async function workView(main, id) {
-  loading(main, 'the task');
-  await ensurePlan();
-  const as = await API.listAssignments();
-  const a = as.find(x => x.id === id);
-  if (!a || (!targets(a, ME) && !isStaff(ME))) { main.innerHTML = `<div class="wrap"><div class="empty">This task was not found or is not assigned to you. <a href="#home">Back to my tasks</a></div></div>`; return; }
-  const g = a.group ? myGroup(ME) : null;
-  if (a.group && !g) { main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">My tasks</a><span>›</span><span class="chip">Group activity</span></div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p></header><div class="verdict idle">This is group work, and you are not in a micro-project group yet. Ask your teacher to add you to a group; then any member can submit for the whole group.</div></div>`; return; }
-  const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded'; const cat = catalogItem(a.taskId);
+  loading(main, 'the activity'); await refreshGroups();
+  const as = await API.listAssignments(); const a = as.find(x => x.id === id);
+  if (!a || (!targets(a, ME) && !isStaff(ME))) { main.innerHTML = `<div class="wrap"><div class="empty">This activity was not found or is not allotted to you. <a href="#home">Back to my activities</a></div></div>`; return; }
+  const K = kindOf(a); const g = a.group ? myGroup(ME) : null;
+  const headHtml = `<header class="vhead"><div class="eyebrow"><a href="#home">My activities</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>`;
+  if (a.group && !g) { main.innerHTML = `<div class="wrap">${headHtml}</header><div class="verdict idle">This is a group activity, and your teacher has not added you to a micro-project group yet.</div></div>`; return; }
+  const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded';
+  const mp = g ? mpItem(g.mp) : null; const lab = a.group ? mp?.lab : catalogItem(a.taskId)?.link;
   const dkey = 'draft:' + id + ':' + ME.uid; const draft = store.get(dkey, null);
-  const val = k => esc((s && s.status !== 'returned' ? s[k] : (draft?.[k] ?? s?.[k])) || '');
-  main.innerHTML = `<div class="wrap">
-    <header class="vhead"><div class="eyebrow"><a href="#home">My tasks</a><span>›</span>${coChips(a.co)}${a.group ? '<span class="chip">Group activity</span>' : ''}<span class="chip ${st.chip}">${esc(st.label)}</span></div>
-      <h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
-      <div class="row small muted"><span>Due <b>${esc(fmtDate(a.due))}</b></span><span>· Max marks <b>${esc(String(a.maxMarks))}</b></span><span>· Assigned by ${esc(a.createdByName || '')}</span></div>
-      ${cat?.link ? `<div class="row"><a class="btn" href="#${esc(cat.link)}">Open the notes, lab and AI prompts</a></div>` : ''}</header>
-    ${s?.status === 'graded' ? `<div class="feedback"><span class="small muted">Marks</span><span class="marksbig">${esc(String(s.marks))} / ${esc(String(a.maxMarks))}</span>${s.feedback ? `<b>Teacher's feedback</b><div style="white-space:pre-wrap">${esc(s.feedback)}</div>` : ''}<span class="small muted">Graded ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span></div>` : ''}
+  const src = s && s.status !== 'returned' ? s : {...(s || {}), ...(draft || {})};
+  const v = k => esc(src[k] ?? ''); const ro = locked ? 'readonly' : '', dis = locked ? 'disabled' : '';
+  const tools = src.aiTools || [];
+  const aiBlock = `<fieldset class="card stack aibox"><legend><span class="req">AI declaration</span></legend>
+      <p class="small muted">Tick every AI tool you used for this ${K === 'microproject' ? 'micro-project' : 'assignment'}, for example GitHub Copilot in VS Code or on github.com, or a chat assistant. Using AI is allowed; not declaring it is not.</p>
+      <div class="row">${AI_TOOLS.map(t => `<label class="row small"><input type="checkbox" data-ai="${esc(t)}" ${tools.includes(t) ? 'checked' : ''} ${dis}> ${esc(t)}</label>`).join('')}</div>
+      <label class="row small"><input type="checkbox" id="wAiNone" ${src.aiNone ? 'checked' : ''} ${dis}> I did not use any AI tool</label>
+      <label class="f" id="wAiHow">How did you use AI? Which prompts, what it produced, and what you checked or changed yourself<textarea id="wAi" rows="3" ${ro} placeholder="e.g. Used GitHub Copilot to suggest the C function for rail fence encryption; tested it with 5 inputs and fixed the zig-zag index bug myself.">${v('aiLog')}</textarea></label></fieldset>`;
+  const fields = K === 'course' ? `
+      <div class="grid2"><label class="f"><span class="req">Platform</span><select id="cPlat" ${dis}>${PLATFORMS.map(p => `<option${src.platform === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label><label class="f"><span class="req">Course name</span><input type="text" id="cName" ${ro} value="${v('courseName')}" maxlength="200" placeholder="e.g. Introduction to Cyber Security"></label></div>
+      <div class="grid3"><label class="f"><span class="req">Completed on</span><input type="date" id="cDate" ${ro} value="${v('completedOn')}"></label><label class="f"><span class="req">Certificate link</span><input type="url" id="cUrl" ${ro} value="${v('certUrl')}" placeholder="https://"></label><label class="f">Certificate ID<input type="text" id="cId" ${ro} value="${v('certId')}" maxlength="80"></label></div>
+      <label class="f">What did you learn? (optional)<textarea id="wAnswer" rows="4" ${ro}>${v('answer')}</textarea></label>`
+    : `<label class="f"><span class="req">${K === 'microproject' ? 'Summary of your micro-project: aim, method, results' : 'Your answer'}</span><textarea id="wAnswer" rows="${K === 'microproject' ? 8 : 12}" ${ro} placeholder="Write in your own words. You can paste lab outputs such as ciphertexts, keys or PSNR values.">${v('answer')}</textarea></label>
+      <div class="grid2"><label class="f"><span>${K === 'microproject' ? '<span class="req">Report link</span>' : 'Report or file link'} (Google Drive, OneDrive)</span><input type="url" id="wLink" ${ro} value="${v('link')}" placeholder="https://"></label><label class="f">GitHub repository${K === 'microproject' ? ' (code, if any)' : ''}<input type="url" id="wRepo" ${ro} value="${v('repo')}" placeholder="https://github.com/username/repository"></label></div>
+      ${aiBlock}`;
+  main.innerHTML = `<div class="wrap">${headHtml}
+      <div class="row small muted"><span>Deadline <b>${esc(fmtDate(a.due))}</b>${!s || s.status === 'returned' ? ' (' + daysLeft(a.due) + ')' : ''}</span><span>· Maximum marks <b>${esc(String(a.maxMarks))}</b></span><span>· Allotted by ${esc(a.createdByName || '')}</span></div>
+      ${lab ? `<div class="row"><a class="btn" href="#${esc(lab)}">Open the related notes, lab and AI prompts</a></div>` : ''}</header>
+    ${a.group ? `<div class="ailog"><b>${esc(g.name)}</b> · ${esc(groupMpText(g, 300))}<br><span class="small">Members: ${esc((g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '))}. One submission for the whole group: any member can submit or update it, and the marks count for every member.${s?.submittedByName ? ' Last submitted by ' + esc(s.submittedByName) + '.' : ''}</span></div>` : ''}
+    ${s?.status === 'graded' ? `<div class="feedback"><span class="small muted">Marks</span><span class="marksbig">${esc(String(s.marks))} / ${esc(String(a.maxMarks))}</span>${s.feedback ? `<b>Teacher's feedback</b><div style="white-space:pre-wrap">${esc(s.feedback)}</div>` : ''}<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span></div>` : ''}
     ${s?.status === 'returned' ? `<div class="feedback ret"><b>Returned for revision</b><div style="white-space:pre-wrap">${esc(s.feedback || 'Please revise and resubmit.')}</div></div>` : ''}
-    ${s?.status === 'submitted' ? `<div class="verdict ok">Submitted ${esc(fmtTime(s.submittedAt))}. You can edit and resubmit until your teacher grades it.</div>` : ''}
-    ${sec(locked ? 'Your submission' : 'Submit', locked ? 'What you submitted' : 'Your answer', `<form class="card stack" id="subForm" novalidate>
-      <label class="f"><span class="req">Answer</span><textarea id="wAnswer" rows="12" ${locked ? 'readonly' : ''} placeholder="Write your answer in your own words. You can paste lab outputs such as ciphertexts, keys or PSNR values.">${val('answer')}</textarea></label>
-      <label class="f">Link to report, code or files (Google Drive, GitHub, OneDrive)<input type="url" id="wLink" ${locked ? 'readonly' : ''} value="${val('link')}" placeholder="https://"></label>
-      ${a.group ? `<div class="ailog"><b>Group submission for ${esc(g.name)}:</b> ${esc((g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '))}. Any member can submit or update it, and the marks count for every member.${s?.submittedByName ? ' Last submitted by ' + esc(s.submittedByName) + '.' : ''}</div>` : ''}
-      <label class="f">AI usage log: prompts you used and what you checked<textarea id="wAi" rows="3" ${locked ? 'readonly' : ''} placeholder="e.g. Asked the tutor to explain RSA key generation; verified d with the RSA lab.">${val('aiLog')}</textarea></label>
-      ${locked ? '' : `<label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="wDecl" style="margin-top:3px"> <span>I wrote this answer myself. Any AI help is listed in the AI usage log.</span></label>
-      <div class="row"><button class="btn primary" type="submit" id="wSubmit">${s ? 'Resubmit' : 'Submit'}</button><span class="small muted" id="wDraft">${draft ? 'Draft restored from this browser.' : ''}</span></div>`}
+    ${s?.status === 'submitted' ? `<div class="verdict ok">Submitted ${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' (after the deadline)' : ''}. You can edit and resubmit until your teacher evaluates it.</div>` : ''}
+    ${!s && a.due && a.due < today() ? '<div class="verdict bad">The deadline has passed. You can still submit, but it will be marked late.</div>' : ''}
+    ${sec(locked ? 'Your submission' : 'Submit', locked ? 'What you submitted' : (K === 'course' ? 'Course details' : 'Your submission'), `<form class="card stack" id="subForm" novalidate>${fields}
+      ${locked ? '' : `<label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="wDecl" style="margin-top:3px"> <span>${K === 'course' ? 'I completed this course myself and the certificate is mine.' : K === 'microproject' ? 'Our group did this work ourselves, and all AI help is declared above.' : 'I wrote this myself, and all AI help is declared above.'}</span></label>
+      <div class="row"><button class="btn primary" type="submit" id="wSubmit">${s ? 'Resubmit' : 'Submit'}</button><span class="small muted" id="wDraft">${draft && (!s || s.status === 'returned') ? 'Draft restored from this browser.' : ''}</span></div>`}
       <div class="verdict bad" id="wErr" hidden></div></form>`)}
   </div>`;
+  const noneBox = $('#wAiNone'); const syncAi = () => { if (!noneBox) return; const any = $$('[data-ai]').some(c => c.checked); if (noneBox.checked && any) $$('[data-ai]').forEach(c => c.checked = false); $('#wAiHow').hidden = noneBox.checked; };
+  if (noneBox && !locked) { noneBox.onchange = syncAi; $$('[data-ai]').forEach(c => c.addEventListener('change', () => { if (c.checked) noneBox.checked = false; syncAi(); })); }
+  syncAi();
   if (locked) return;
+  const collect = () => K === 'course' ? {platform: $('#cPlat').value, courseName: $('#cName').value.trim(), completedOn: $('#cDate').value, certUrl: $('#cUrl').value.trim(), certId: $('#cId').value.trim(), answer: $('#wAnswer').value.trim()}
+    : {answer: $('#wAnswer').value.trim(), link: $('#wLink').value.trim(), repo: $('#wRepo').value.trim(), aiTools: $$('[data-ai]').filter(c => c.checked).map(c => c.dataset.ai), aiNone: $('#wAiNone').checked, aiLog: $('#wAi').value.trim()};
   const f = $('#subForm'); let t;
-  f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { store.set(dkey, {answer: $('#wAnswer').value, link: $('#wLink').value, members: $('#wMembers')?.value || '', aiLog: $('#wAi').value}); $('#wDraft').textContent = 'Draft saved in this browser.'; }, 600); });
+  f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (!f.isConnected) return; store.set(dkey, collect()); $('#wDraft').textContent = 'Draft saved in this browser.'; }, 600); });
   f.addEventListener('submit', async e => {
-    e.preventDefault(); const err = $('#wErr'); err.hidden = true;
-    const answer = $('#wAnswer').value.trim(), link = $('#wLink').value.trim();
-    const fail = m => { err.textContent = m; err.hidden = false; };
-    if (!answer && !link) return fail('Write an answer or add a link to your work.');
-    if (link && !safeUrl(link)) return fail('The link must start with https://');
-    if (answer.length > 60000) return fail('The answer is too long. Put long reports in a linked file instead.');
+    e.preventDefault(); const err = $('#wErr'); err.hidden = true; const fail = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({block: 'center'}); };
+    const d = collect();
+    if (K === 'course') {
+      if (!d.courseName) return fail('Enter the course name.');
+      if (!d.completedOn) return fail('Enter the date you completed the course.');
+      if (!safeUrl(d.certUrl)) return fail('Add a link to your certificate starting with https:// (for example a Google Drive link set to "anyone with the link").');
+    } else {
+      if (!d.answer && !d.link && !d.repo) return fail('Write your answer or add a link to your work.');
+      if (K === 'microproject' && !d.link) return fail('Add the link to your group\'s micro-project report.');
+      if (d.link && !safeUrl(d.link)) return fail('The report link must start with https://');
+      if (d.repo && !/^https:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+/i.test(d.repo)) return fail('The GitHub link should look like https://github.com/username/repository');
+      if (!d.aiTools.length && !d.aiNone) return fail('Complete the AI declaration: tick the AI tools you used, or tick "I did not use any AI tool".');
+      if (d.aiTools.length && d.aiLog.length < 15) return fail('Describe briefly how you used the AI tools you ticked.');
+      if (d.aiNone) d.aiLog = '';
+      if (d.answer.length > 60000) return fail('The answer is too long. Put long reports in a linked file instead.');
+    }
     if (!$('#wDecl').checked) return fail('Tick the declaration to submit.');
     const b = $('#wSubmit'); b.disabled = true; b.textContent = 'Submitting…';
     try {
-      const common = {assignmentId: id, answer, link, aiLog: $('#wAi').value.trim(), status: 'submitted', submittedAt: Date.now()};
+      const common = {...d, assignmentId: id, kind: K, status: 'submitted', submittedAt: Date.now()};
       if (a.group) await API.saveSubmission(id + '_' + g.id, {...common, groupId: g.id, groupName: g.name, batch: g.batch || '', members: g.members, submittedBy: ME.uid, submittedByName: ME.name || ME.email});
       else await API.saveSubmission(id + '_' + ME.uid, {...common, studentId: ME.uid, studentName: ME.name || '', roll: ME.roll || '', batch: ME.batch || ''});
       try { localStorage.removeItem('nis:' + dkey); } catch {}
-      toast('Submitted. Your teacher can now review it.'); route();
+      toast('Submitted. Your teacher can now evaluate it.'); route();
     } catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = s ? 'Resubmit' : 'Submit'; }
   });
 }
 
 /* Teacher dashboard */
 async function teacherHome(main) {
-  loading(main, 'the dashboard'); await ensurePlan();
+  loading(main, 'the dashboard'); await refreshGroups();
   const [as, subs, users] = await Promise.all([API.listAssignments(), API.listSubmissions(), API.listUsers()]);
   const studs = users.filter(u => u.role === 'student'); const pending = subs.filter(s => s.status === 'submitted');
   const mineOnly = store.get('mineOnly', false); const list = mineOnly ? as.filter(a => a.createdBy === ME.uid) : as;
   main.innerHTML = `<div class="wrap">
-    <header class="vhead"><div class="eyebrow"><span>Teaching</span>${roleChip(ME.role)}</div><h1>Teacher dashboard</h1><p class="lede">Assign tasks to all students, a batch or selected students, then review submissions and record marks.</p>
-      <div class="row"><a class="btn primary" href="#assign">Assign a new task</a><a class="btn" href="#groups">Groups and micro projects</a><a class="btn" href="#students">Students and report cards</a><a class="btn ghost" href="#weeks">Weekly plan</a></div></header>
-    <div class="stats"><div class="stat"><b>${as.length}</b><span>Tasks assigned</span></div><div class="stat${pending.length ? ' warn' : ''}"><b>${pending.length}</b><span>Waiting for review</span></div><div class="stat"><b>${subs.filter(s => s.status === 'graded').length}</b><span>Graded</span></div><div class="stat"><b>${studs.length}</b><span>Students</span></div></div>
-    ${sec('Review', 'Waiting for review', pending.length ? `<div class="tw"><table class="t"><thead><tr><th>Student</th><th>Task</th><th>Submitted</th><th></th></tr></thead><tbody>${pending.sort((x, y) => x.submittedAt - y.submittedAt).map(s => { const a = as.find(x => x.id === s.assignmentId); return a ? `<tr><td>${s.groupId ? `<span class="chip">Group</span> ${esc(s.groupName || '')}` : esc(s.roll ? s.roll + ' · ' : '') + esc(s.studentName || '')}<br><span class="small muted">${esc(s.batch || '')}</span></td><td>${esc(a.title)}</td><td class="small">${esc(fmtTime(s.submittedAt))}</td><td><a class="btn sm primary" href="#review-${esc(a.id)}" data-pick="${esc(s.groupId || s.studentId)}">Review</a></td></tr>` : ''; }).join('')}</tbody></table></div>` : '<div class="empty">Nothing waiting. New submissions appear here.</div>')}
-    ${sec('Assignments', 'All assigned tasks', `<label class="row small"><input type="checkbox" id="mineOnly" ${mineOnly ? 'checked' : ''}> Show only tasks I assigned</label>
-      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th class="num">Submitted</th><th class="num">Graded</th><th></th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${weekOfAssignment(a) ? 'W' + weekOfAssignment(a) + ' · ' : ''}${coChips(a.co)} · ${a.group ? 'Group work · ' : ''}${esc(a.createdByName || '')}</span></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${esc(fmtDate(a.due))}${a.due && a.due < today() ? ' <span class="chip bad">Closed</span>' : ''}</td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#review-${esc(a.id)}">Open</a>${ME.role === 'admin' || a.createdBy === ME.uid ? `<button class="btn sm ghost" data-del="${esc(a.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No tasks yet. Start with <a href="#assign">Assign a new task</a>.</div>'}`)}
+    <header class="vhead"><div class="eyebrow"><span>Teaching</span>${roleChip(ME.role)}</div><h1>Teacher dashboard</h1><p class="lede">Allot micro-projects to groups, and assignments and online courses to students, each with a deadline. Evaluate submissions, then print marksheets.</p>
+      <div class="row"><a class="btn primary" href="#assign">Allot an activity</a><a class="btn" href="#groups">Groups and micro projects</a><a class="btn" href="#students">Students and marksheets</a></div></header>
+    <div class="stats"><div class="stat"><b>${as.length}</b><span>Activities allotted</span></div><div class="stat${pending.length ? ' warn' : ''}"><b>${pending.length}</b><span>Waiting for evaluation</span></div><div class="stat"><b>${GROUPS.length}</b><span>Groups</span></div><div class="stat"><b>${studs.length}</b><span>Students</span></div></div>
+    ${sec('Evaluate', 'Waiting for evaluation', pending.length ? `<div class="tw"><table class="t"><thead><tr><th>Student / group</th><th>Activity</th><th>Submitted</th><th></th></tr></thead><tbody>${pending.sort((x, y) => x.submittedAt - y.submittedAt).map(s => { const a = as.find(x => x.id === s.assignmentId); return a ? `<tr><td>${s.groupId ? `<span class="chip">Group</span> ${esc(s.groupName || '')}` : esc(s.roll ? s.roll + ' · ' : '') + esc(s.studentName || '')}<br><span class="small muted">${esc(s.batch || '')}</span></td><td>${kindChip(a)} ${esc(a.title)}</td><td class="small">${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td><a class="btn sm primary" href="#review-${esc(a.id)}" data-pick="${esc(s.groupId || s.studentId)}">Evaluate</a></td></tr>` : ''; }).join('')}</tbody></table></div>` : '<div class="empty">Nothing waiting. New submissions appear here.</div>')}
+    ${sec('Activities', 'All allotted activities', `<label class="row small"><input type="checkbox" id="mineOnly" ${mineOnly ? 'checked' : ''}> Show only activities I allotted</label>
+      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Allotted to</th><th>Deadline</th><th class="num">Submitted</th><th class="num">Evaluated</th><th></th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${kindChip(a)} ${coChips(a.co)} · ${esc(a.createdByName || '')}</span></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${esc(fmtDate(a.due))}${a.due && a.due < today() ? ' <span class="chip bad">Passed</span>' : ''}</td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#review-${esc(a.id)}">Open</a>${ME.role === 'admin' || a.createdBy === ME.uid ? `<button class="btn sm ghost" data-del="${esc(a.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No activities yet. Start with <a href="#assign">Allot an activity</a>.</div>'}`)}
   </div>`;
   $('#mineOnly').onchange = e => { store.set('mineOnly', e.target.checked); route(); };
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pick; }));
   $$('[data-del]').forEach(b => b.onclick = async () => {
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Confirm delete'; b.classList.add('primary'); setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ''; b.textContent = 'Delete'; b.classList.remove('primary'); } }, 4000); return; }
-    b.disabled = true; try { await API.deleteAssignment(b.dataset.del); toast('Task and its submissions deleted.'); route(); } catch (e) { toast(errMsg(e)); b.disabled = false; }
+    b.disabled = true; try { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); } catch (e) { toast(errMsg(e)); b.disabled = false; }
   });
 }
 
-/* Teacher: assign */
+/* Teacher: allot an activity */
 let assignPrefill = null, pickStudent = null;
 async function assignView(main) {
-  loading(main, 'students'); await ensurePlan(); await refreshGroups();
-  const users = await API.listUsers(); const studs = users.filter(u => u.role === 'student').sort((a, b) => String(a.batch).localeCompare(String(b.batch)) || String(a.roll).localeCompare(String(b.roll), undefined, {numeric: true}));
-  const batches = [...new Set(studs.map(s => (s.batch || '').trim()).filter(Boolean))].sort();
-  const pre = assignPrefill ? catalogItem(assignPrefill) : null; assignPrefill = null;
-  const cw = currentWeek(); const wk0 = cw ? Math.min(TOTAL_WEEKS, Math.max(1, cw)) : 1;
-  const dueFor = n => weekRange(n) ? addDays(weekRange(n).from, 5) : addDays(today(), 7);
-  const due = dueFor(wk0);
-  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>New task</span></div><h1>Assign a task</h1><p class="lede">Pick a task from the syllabus or the assignment bank, adjust the instructions, and choose who receives it.</p></header>
+  loading(main, 'students'); await refreshGroups();
+  const users = await API.listUsers(); const studs = users.filter(u => u.role === 'student').sort(byRoll);
+  const batches = [...new Set([...studs.map(s => (s.batch || '').trim()), ...GROUPS.map(g => (g.batch || '').trim())].filter(Boolean))].sort();
+  const pre = assignPrefill; assignPrefill = null;
+  let kind = pre === 'courses' ? 'course' : pre === 'microproject' ? 'microproject' : 'assignment';
+  const due = isoLocal(new Date(Date.now() + 14 * 864e5));
+  const noMp = GROUPS.filter(g => !g.mp).length;
+  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Allot</span></div><h1>Allot an activity</h1><p class="lede">Choose the type, set the deadline and maximum marks, and choose who receives it. Students submit by the deadline you set.</p></header>
     <form class="card stack" id="asForm" novalidate>
-      <label class="f">Task from the syllabus<select id="asCat"><option value="">Custom task (write your own)</option>${['Assignments', 'Micro projects', 'Other'].map(g => `<optgroup label="${g === 'Micro projects' ? 'Micro-project labs' : g}">${TASKS.filter(t => t.g === g).map(t => `<option value="${t.id}">${esc(catalogItem(t.id).label)}</option>`).join('')}</optgroup>`).join('')}<optgroup label="Micro-project list (group work)">${MP_LIST.map(m => `<option value="mpl-${m.n}">${esc(catalogItem('mpl-' + m.n).label)}</option>`).join('')}</optgroup><optgroup label="Assignment bank">${BANK.map(b => `<option value="${b.id}">${esc(catalogItem(b.id).label)}</option>`).join('')}</optgroup></select></label>
+      <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Activity type</span><div class="kindpick">${Object.entries(KINDS).filter(([k]) => k !== 'microproject').concat([['microproject', KINDS.microproject]]).sort((x, y) => ['microproject', 'assignment', 'course'].indexOf(x[0]) - ['microproject', 'assignment', 'course'].indexOf(y[0])).map(([k, K]) => `<label class="kindopt"><input type="radio" name="asKind" value="${k}" ${k === kind ? 'checked' : ''}><b>${K.label}</b><span class="small muted">${K.who}</span></label>`).join('')}</div></div>
+      <div id="asMpNote" class="ailog" hidden>Each group works on the micro project allotted to it under <a href="#groups">Groups and micro projects</a> (${GROUPS.length} groups${noMp ? ', ' + noMp + ' without a micro project yet' : ''}). One submission per group; marks count for every member.</div>
+      <label class="f" id="asCatBox">Pick from the syllabus (optional)<select id="asCat"><option value="">Write my own assignment</option><optgroup label="Syllabus assignments">${TASKS.filter(t => t.g === 'Assignments').map(t => `<option value="${t.id}">${esc(catalogItem(t.id).label)}</option>`).join('')}</optgroup><optgroup label="Assignment bank (all COs)">${BANK.map(b => `<option value="${b.id}">${esc(catalogItem(b.id).label)}</option>`).join('')}</optgroup></select></label>
       <label class="f"><span class="req">Title</span><input type="text" id="asTitle" maxlength="160"></label>
       <label class="f"><span class="req">Instructions for students</span><textarea id="asInst" rows="5" maxlength="5000"></textarea></label>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
-      <div class="grid3"><label class="f"><span class="req">Week</span><select id="asWeek">${PLAN.weeks.map((w, i) => `<option value="${i + 1}"${i + 1 === wk0 ? ' selected' : ''}>Week ${i + 1}${weekRange(i + 1) ? ' (' + esc(rangeLabel(i + 1)) + ')' : ''} · ${esc(w.title || '')}</option>`).join('')}</select></label><label class="f"><span class="req">Due date</span><input type="date" id="asDue" value="${due}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
-      <label class="f">Work type<select id="asGroup" style="max-width:360px"><option value="0">Individual (each student submits)</option><option value="1">Group activity (one submission per group)</option></select></label>
-      <div class="stack" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Assign to</span>
-        <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> All students (${studs.length})</label><label class="row small"><input type="radio" name="asT" value="batch"> One batch</label><label class="row small"><input type="radio" name="asT" value="students"> Selected students</label><label class="row small"><input type="radio" name="asT" value="groups"> Selected groups (${GROUPS.length})</label></div>
-        <div id="asGrpBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${GROUPS.length ? GROUPS.map(g => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-grp="${esc(g.id)}"> ${esc(g.name)} <span class="muted">${esc(g.batch || '')} · ${(g.members || []).length} members</span></label>`).join('') : '<span class="muted small">No groups yet. Create them under Groups and micro projects.</span>'}</div>
+      <div class="grid3"><label class="f"><span class="req">Submission deadline</span><input type="date" id="asDue" value="${due}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
+      <div class="stack" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
+        <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
         <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
-        <div id="asStuBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${studs.length ? studs.map(s => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-stu="${esc(s.uid)}"> ${esc(s.roll ? s.roll + ' · ' : '')}${esc(s.name)} <span class="muted">${esc(s.batch || '')}</span></label>`).join('') : '<span class="muted small">No students have registered yet.</span>'}</div></div>
+        <div id="asStuBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${studs.length ? studs.map(s => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-stu="${esc(s.uid)}"> ${esc(s.roll ? s.roll + ' · ' : '')}${esc(s.name)} <span class="muted">${esc(s.batch || '')}</span></label>`).join('') : '<span class="muted small">No students have registered yet.</span>'}</div>
+        <div id="asGrpBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${GROUPS.length ? GROUPS.map(g => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-grp="${esc(g.id)}"> ${esc(g.name)} <span class="muted">${esc(g.batch || '')} · ${(g.members || []).length} members · ${esc(groupMpText(g, 40))}</span></label>`).join('') : '<span class="muted small">No groups yet. Form them under Groups and micro projects.</span>'}</div></div>
       <div class="verdict bad" id="asErr" hidden></div>
-      <div class="row"><button class="btn primary" type="submit" id="asBtn">Assign task</button><a class="btn ghost" href="#home">Cancel</a></div>
+      <div class="row"><button class="btn primary" type="submit" id="asBtn">Allot activity</button><a class="btn ghost" href="#home">Cancel</a></div>
     </form></div>`;
-  const fill = id => { const c = catalogItem(id); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.task; $$('[data-co]').forEach(x => x.checked = c.co.includes(x.dataset.co)); $('#asMax').value = c.marks; $('#asGroup').value = c.group ? '1' : '0'; };
+  let lastDefault = '';
+  const setKind = k => {
+    const prevKind = kind; kind = k; const K = KINDS[k], grp = k === 'microproject';
+    $('#asCatBox').hidden = k !== 'assignment'; $('#asMpNote').hidden = !grp;
+    $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `All students (${studs.length})`;
+    $('#asBatchLbl').textContent = grp ? 'Groups of one batch' : 'One batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
+    const title = $('#asTitle'), inst = $('#asInst');
+    if (k !== 'assignment' && (!title.value || title.value === lastDefault)) { title.value = K.title; inst.value = K.task; lastDefault = K.title; $$('[data-co]').forEach(x => x.checked = true); }
+    if (k === 'assignment' && prevKind !== 'assignment' && title.value === lastDefault) { title.value = ''; inst.value = ''; $$('[data-co]').forEach(x => x.checked = false); }
+    if (prevKind !== k || !$('#asMax').dataset.touched) $('#asMax').value = K.marks;
+    syncT();
+  };
+  const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); };
+  const fill = id => { const c = catalogItem(id); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.task; $$('[data-co]').forEach(x => x.checked = c.co.includes(x.dataset.co)); $('#asMax').value = c.marks; };
+  $$('[name=asKind]').forEach(r => r.onchange = () => setKind(r.value));
+  $$('[name=asT]').forEach(r => r.onchange = syncT);
+  $('#asMax').addEventListener('input', () => { $('#asMax').dataset.touched = '1'; });
   $('#asCat').onchange = e => fill(e.target.value);
-  if (pre) { $('#asCat').value = pre.id; fill(pre.id); }
-  $$('[name=asT]').forEach(r => r.onchange = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = v !== 'students'; $('#asGrpBox').hidden = v !== 'groups'; if (v === 'groups') $('#asGroup').value = '1'; });
-  $('#asWeek').onchange = () => { $('#asDue').value = dueFor(+$('#asWeek').value); };
+  setKind(kind);
+  if (pre && catalogItem(pre) && kind === 'assignment') { $('#asCat').value = pre; fill(pre); }
   $('#asForm').addEventListener('submit', async e => {
     e.preventDefault(); const err = $('#asErr'); err.hidden = true; const fail = m => { err.textContent = m; err.hidden = false; };
-    const title = $('#asTitle').value.trim(), inst = $('#asInst').value.trim(), dueV = $('#asDue').value, max = +$('#asMax').value, co = $$('[data-co]').filter(x => x.checked).map(x => x.dataset.co), tt = $('[name=asT]:checked').value;
+    const title = $('#asTitle').value.trim(), inst = $('#asInst').value.trim(), dueV = $('#asDue').value, max = +$('#asMax').value, co = $$('[data-co]').filter(x => x.checked).map(x => x.dataset.co), tt = $('[name=asT]:checked').value, grp = kind === 'microproject';
     if (!title || !inst) return fail('Enter a title and instructions.');
-    if (!dueV) return fail('Choose a due date.');
+    if (!dueV) return fail('Choose the submission deadline.');
     if (!(max >= 1 && max <= 100)) return fail('Maximum marks must be between 1 and 100.');
     if (!co.length) return fail('Tick at least one course outcome.');
-    const target = {type: tt};
+    if (grp && !GROUPS.length) return fail('Form the micro-project groups first, under Groups and micro projects.');
+    const target = {type: tt === 'pick' ? (grp ? 'groups' : 'students') : tt};
     if (tt === 'batch') { target.batch = $('#asBatch').value.trim(); if (!target.batch) return fail('Enter the batch name.'); }
-    if (tt === 'students') { target.studentIds = $$('[data-stu]').filter(x => x.checked).map(x => x.dataset.stu); if (!target.studentIds.length) return fail('Select at least one student.'); }
-    if (tt === 'groups') { target.groupIds = $$('[data-grp]').filter(x => x.checked).map(x => x.dataset.grp); if (!target.groupIds.length) return fail('Select at least one group.'); if ($('#asGroup').value !== '1') return fail('Tasks sent to groups must be group activities. Change Work type to Group activity.'); }
-    const b = $('#asBtn'); b.disabled = true; b.textContent = 'Assigning…';
-    try { await API.createAssignment({taskId: $('#asCat').value || 'custom', title, instructions: inst, co, week: +$('#asWeek').value, due: dueV, maxMarks: max, group: $('#asGroup').value === '1', target, createdBy: ME.uid, createdByName: ME.name || ME.email, createdAt: Date.now()}); toast('Task assigned.'); location.hash = '#home'; }
-    catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Assign task'; }
+    if (tt === 'pick' && !grp) { target.studentIds = $$('[data-stu]').filter(x => x.checked).map(x => x.dataset.stu); if (!target.studentIds.length) return fail('Select at least one student.'); }
+    if (tt === 'pick' && grp) { target.groupIds = $$('[data-grp]').filter(x => x.checked).map(x => x.dataset.grp); if (!target.groupIds.length) return fail('Select at least one group.'); }
+    const b = $('#asBtn'); b.disabled = true; b.textContent = 'Allotting…';
+    try { await API.createAssignment({kind, taskId: kind === 'assignment' ? ($('#asCat').value || 'custom') : kind === 'course' ? 'courses' : 'microproject', title, instructions: inst, co, due: dueV, maxMarks: max, group: grp, target, createdBy: ME.uid, createdByName: ME.name || ME.email, createdAt: Date.now()}); toast('Activity allotted.'); location.hash = '#home'; }
+    catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Allot activity'; }
   });
 }
 
-/* Teacher: review one assignment */
+/* Teacher: evaluate one activity */
 async function reviewView(main, id) {
-  loading(main, 'submissions'); await ensurePlan(); await refreshGroups();
+  loading(main, 'submissions'); await refreshGroups();
   const [as, subs, users] = await Promise.all([API.listAssignments(), API.listSubmissions({assignmentId: id}), API.listUsers()]);
-  const a = as.find(x => x.id === id); if (!a) { main.innerHTML = `<div class="wrap"><div class="empty">This task no longer exists. <a href="#home">Back to the dashboard</a></div></div>`; return; }
-  const G = !!a.group; const key = s => G ? s.groupId : s.studentId;
-  /* rows are students for individual work, groups for group work */
-  const studs = G ? GROUPS.filter(g => groupTargeted(a, g)).map(g => ({uid: g.id, roll: '', name: g.name, batch: g.batch, members: (g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', ')}))
-    : users.filter(u => u.role === 'student' && targets(a, u));
+  const a = as.find(x => x.id === id); if (!a) { main.innerHTML = `<div class="wrap"><div class="empty">This activity no longer exists. <a href="#home">Back to the dashboard</a></div></div>`; return; }
+  const G = !!a.group, K = kindOf(a); const key = s => G ? s.groupId : s.studentId;
+  /* rows are students for individual activities, groups for the micro-project */
+  const studs = G ? GROUPS.filter(g => groupTargeted(a, g)).map(g => ({uid: g.id, roll: '', name: g.name, batch: g.batch, members: (g.memberInfo || []).map(m => (m.roll ? m.roll + ' ' : '') + m.name).join(', '), mp: groupMpText(g, 60)}))
+    : users.filter(u => u.role === 'student' && targets(a, u)).sort(byRoll);
   const sm = Object.fromEntries(subs.filter(s => key(s)).map(s => [key(s), s]));
   for (const s of subs) if (key(s) && !studs.some(u => u.uid === key(s))) studs.push(G ? {uid: s.groupId, roll: '', name: s.groupName, batch: s.batch, members: ''} : {uid: s.studentId, name: s.studentName, roll: s.roll, batch: s.batch});
-  if (!G) studs.sort((x, y) => String(x.batch).localeCompare(String(y.batch)) || String(x.roll).localeCompare(String(y.roll), undefined, {numeric: true}));
   let sel = pickStudent && sm[pickStudent] ? pickStudent : null; pickStudent = null;
+  const L = (label, val) => val ? `<div class="small"><b>${label}:</b> ${val}</div>` : '';
+  const link = u => safeUrl(u) ? `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener noreferrer">${esc(short(u, 80))}</a>` : (u ? `<span class="mono">${esc(u)}</span> <span class="muted">(not https, not opened)</span>` : '');
   const render = () => {
     const s = sel && sm[sel];
-    main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${coChips(a.co)}${a.group ? '<span class="chip">Group activity</span>' : ''}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
-      <div class="row small muted"><span>${esc(targetLabel(a))}</span>${weekOfAssignment(a) ? `<span>· Week ${weekOfAssignment(a)}</span>` : ''}<span>· Due ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
-      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the lab for this task</a>` : ''}</div></header>
-      ${G ? '<p class="small muted">Group activity: one submission per group. Marks you give apply to every member of the group.</p>' : ''}
-      <div class="tw"><table class="t"><thead><tr><th>${G ? 'Group' : 'Roll'}</th><th>${G ? 'Members' : 'Student'}</th><th>Batch</th><th>Status</th><th>Submitted</th><th class="num">Marks</th><th></th></tr></thead><tbody>${studs.map(u => { const x = sm[u.uid], st = subState(a, x); return `<tr class="${sel === u.uid ? 'sel' : ''}">${G ? `<td><b>${esc(u.name || '')}</b></td><td class="small">${esc(u.members || '')}</td>` : `<td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}</td>`}<td>${esc(u.batch || '')}</td><td><span class="chip ${st.chip}">${esc(st.k === 'graded' ? 'Graded' : st.label)}</span></td><td class="small">${esc(x ? fmtTime(x.submittedAt) : '—')}</td><td class="num">${x?.status === 'graded' ? esc(String(x.marks)) : ''}</td><td>${x ? `<button class="btn sm${sel === u.uid ? ' primary' : ''}" data-open="${esc(u.uid)}">${x.status === 'submitted' ? 'Review' : 'Open'}</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="7" class="muted">No ${G ? 'groups' : 'students'} match this task yet.${G ? ' Create groups under <a href="#groups">Groups and micro projects</a>.' : ''}</td></tr>`}</tbody></table></div>
+    main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
+      <div class="row small muted"><span>${esc(targetLabel(a))}</span><span>· Deadline ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
+      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the related lab</a>` : ''}</div></header>
+      ${G ? '<p class="small muted">Group activity: one submission per group. Marks you give count for every member of the group.</p>' : ''}
+      <div class="tw"><table class="t"><thead><tr><th>${G ? 'Group' : 'Roll'}</th><th>${G ? 'Members and micro project' : 'Student'}</th><th>Batch</th><th>Status</th><th>Submitted</th><th>AI declared</th><th class="num">Marks</th><th></th></tr></thead><tbody>${studs.map(u => { const x = sm[u.uid], st = subState(a, x); return `<tr class="${sel === u.uid ? 'sel' : ''}">${G ? `<td><b>${esc(u.name || '')}</b></td><td class="small">${esc(u.members || '')}${u.mp ? '<br><span class="muted">' + esc(u.mp) + '</span>' : ''}</td>` : `<td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}</td>`}<td>${esc(u.batch || '')}</td><td><span class="chip ${st.chip}">${esc(st.k === 'graded' ? 'Evaluated' : st.label)}</span></td><td class="small">${esc(x ? fmtTime(x.submittedAt) : '—')}${isLate(a, x) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="small">${K === 'course' ? '—' : esc(x ? aiText(x) : '')}</td><td class="num">${x?.status === 'graded' ? esc(String(x.marks)) : ''}</td><td>${x ? `<button class="btn sm${sel === u.uid ? ' primary' : ''}" data-open="${esc(u.uid)}">${x.status === 'submitted' ? 'Evaluate' : 'Open'}</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">No ${G ? 'groups' : 'students'} match this activity yet.${G ? ' Form groups under <a href="#groups">Groups and micro projects</a>.' : ''}</td></tr>`}</tbody></table></div>
       ${s ? sec('Submission', G ? esc('Group: ' + (s.groupName || '')) : esc((s.roll ? s.roll + ' · ' : '') + s.studentName), `<div class="card stack">
-        <div class="small muted">Submitted ${esc(fmtTime(s.submittedAt))}${G && s.submittedByName ? ' by ' + esc(s.submittedByName) : ''}${s.batch ? ' · ' + esc(s.batch) : ''}</div>
-        ${s.answer ? `<div class="answer">${esc(s.answer)}</div>` : '<div class="muted small">No written answer.</div>'}
-        ${s.link ? (safeUrl(s.link) ? `<div class="small">Link: <a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer">${esc(short(s.link, 80))}</a></div>` : `<div class="small">Link (not https, not opened): <span class="mono">${esc(s.link)}</span></div>`) : ''}
-        ${s.members ? `<div class="small"><b>Group members:</b> ${esc(s.members)}</div>` : ''}
-        <div class="ailog"><b>AI usage log:</b> ${s.aiLog ? esc(s.aiLog) : '<i>Not filled in.</i>'}</div>
+        <div class="small muted">Submitted ${esc(fmtTime(s.submittedAt))}${G && s.submittedByName ? ' by ' + esc(s.submittedByName) : ''}${s.batch ? ' · ' + esc(s.batch) : ''}${isLate(a, s) ? ' · <b>after the deadline</b>' : ''}</div>
+        ${K === 'course' ? `${L('Course', esc(s.courseName || ''))}${L('Platform', esc(s.platform || ''))}${L('Completed on', s.completedOn ? esc(fmtDate(s.completedOn)) : '')}${L('Certificate', link(s.certUrl))}${L('Certificate ID', esc(s.certId || ''))}` : ''}
+        ${s.answer ? `<div class="answer">${esc(s.answer)}</div>` : (K === 'course' ? '' : '<div class="muted small">No written answer.</div>')}
+        ${L('Report link', link(s.link))}${L('GitHub repository', link(s.repo))}
+        ${K === 'course' ? '' : `<div class="ailog"><b>AI declaration:</b> ${s.aiNone ? 'No AI tool used.' : (s.aiTools || []).length ? esc(s.aiTools.join(', ')) + (s.aiLog ? '<br>' + esc(s.aiLog) : '') : (s.aiLog ? esc(s.aiLog) : '<i>Not declared.</i>')}</div>`}
         <div class="grid3"><label class="f">Marks out of ${esc(String(a.maxMarks))}<input type="number" id="gMarks" min="0" max="${esc(String(a.maxMarks))}" step="0.5" value="${s.status === 'graded' ? esc(String(s.marks)) : ''}"></label></div>
-        <label class="f">Feedback to the student<textarea id="gFb" rows="3">${esc(s.feedback || '')}</textarea></label>
+        <label class="f">Feedback to the ${G ? 'group' : 'student'}<textarea id="gFb" rows="3">${esc(s.feedback || '')}</textarea></label>
         <div class="verdict bad" id="gErr" hidden></div>
-        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button>${s.status === 'graded' ? `<span class="small muted">Graded ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
+        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
     </div>`;
     $$('[data-open]').forEach(b => b.onclick = () => { sel = b.dataset.open; render(); $('#gMarks')?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
-    $('#rvCsv').onclick = () => csvDownload(('marks-' + a.title).replace(/[^\w-]+/g, '-').slice(0, 60) + '.csv', [[G ? 'Group' : 'Roll', G ? 'Members' : 'Name', 'Batch', 'Status', 'Submitted', 'Marks', 'Max marks', 'Feedback'], ...studs.map(u => { const x = sm[u.uid]; return [G ? u.name : u.roll, G ? u.members : u.name, u.batch, subState(a, x).label, x ? fmtTime(x.submittedAt) : '', x?.status === 'graded' ? x.marks : '', a.maxMarks, x?.feedback || '']; })]);
+    $('#rvCsv').onclick = () => csvDownload(('marks-' + a.title).replace(/[^\w-]+/g, '-').slice(0, 60) + '.csv', [[G ? 'Group' : 'Roll', G ? 'Members' : 'Name', 'Batch', 'Status', 'Submitted', 'Late', 'AI tools', 'Marks', 'Max marks', 'Feedback'], ...studs.map(u => { const x = sm[u.uid]; return [G ? u.name : u.roll, G ? u.members : u.name, u.batch, subState(a, x).label, x ? fmtTime(x.submittedAt) : '', isLate(a, x) ? 'yes' : '', x ? aiText(x) : '', x?.status === 'graded' ? x.marks : '', a.maxMarks, x?.feedback || '']; })]);
     if (!s) return;
     const err = $('#gErr'); const fail = m => { err.textContent = m; err.hidden = false; };
     $('#gSave').onclick = async () => {
@@ -420,34 +444,36 @@ async function reviewView(main, id) {
       try { await API.gradeSubmission(s.id, patch); Object.assign(s, patch); toast('Marks saved.'); const next = studs.find(u => sm[u.uid]?.status === 'submitted'); sel = next ? next.uid : sel; render(); } catch (e) { fail(errMsg(e)); }
     };
     $('#gRet').onclick = async () => {
-      const fb = $('#gFb').value.trim(); if (!fb) return fail('Write feedback that tells the student what to change.');
+      const fb = $('#gFb').value.trim(); if (!fb) return fail('Write feedback that says what to change.');
       const patch = {status: 'returned', feedback: fb, marks: null, gradedAt: Date.now(), gradedBy: ME.uid, gradedByName: ME.name || ME.email};
-      try { await API.gradeSubmission(s.id, patch); Object.assign(s, patch); toast('Returned to the student.'); render(); } catch (e) { fail(errMsg(e)); }
+      try { await API.gradeSubmission(s.id, patch); Object.assign(s, patch); toast('Returned for revision.'); render(); } catch (e) { fail(errMsg(e)); }
     };
   };
   render();
 }
 
-/* Teacher: students and marks, CO coverage */
+/* Teacher: students and marksheets */
 async function studentsView(main) {
-  loading(main, 'students'); await ensurePlan(); await refreshGroups();
-  const [as, subs, users] = await Promise.all([API.listAssignments(), API.listSubmissions(), API.listUsers()]);
-  const studs = users.filter(u => u.role === 'student').sort(byRoll);
+  loading(main, 'students'); const D = await loadMarkData();
+  const studs = D.users.filter(u => u.role === 'student').sort(byRoll);
   const batches = [...new Set(studs.map(s => (s.batch || '').trim()).filter(Boolean))].sort(); const fb = store.get('batchFilter', '');
   const shown = fb ? studs.filter(s => (s.batch || '').trim() === fb) : studs;
-  /* a student's submission for a task: own for individual work, the group's for group work */
-  const subFor = (a, u) => { if (!a.group) return subs.find(s => s.assignmentId === a.id && s.studentId === u.uid); const g = myGroup(u); return g ? subs.find(s => s.id === a.id + '_' + g.id) : null; };
-  const rows = shown.map(u => { const g0 = myGroup(u); const mine = as.filter(a => a.group ? (g0 && groupTargeted(a, g0)) : targets(a, u)); const pairs = mine.map(a => [a, subFor(a, u)]); const gr = pairs.filter(([, s]) => s?.status === 'graded'); const cov = new Set(mine.flatMap(a => a.co || []));
-    return {u, g: g0, mine, pairs, done: pairs.filter(([, s]) => s && s.status !== 'returned').length, got: gr.reduce((n, [, s]) => n + (+s.marks || 0), 0), max: gr.reduce((n, [a]) => n + (+a.maxMarks || 0), 0), cov, miss: Object.keys(CO).filter(c => !cov.has(c))}; });
-  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Students</span></div><h1>Students and report cards</h1><p class="lede">Continuous assessment record for SLA, including group work. Download a PDF report card for one student or for the whole batch shown. The CO columns show which outcomes each student's tasks cover.</p>
-    <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="stBatch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label><button class="btn primary" id="stPdf" ${rows.length ? '' : 'disabled'}>Report cards for ${fb ? 'batch ' + esc(fb) : 'all shown'} (PDF, ${rows.length})</button><button class="btn" id="stCsv">Export marks register (CSV)</button></div></header>
-    ${rows.length ? `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th><th>Batch</th><th>Group</th><th class="num">Tasks</th><th class="num">Submitted</th><th class="num">Marks</th>${Object.keys(CO).map(c => `<th class="c">${c}</th>`).join('')}<th>Gap</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(r.u.roll || '')}</td><td>${esc(r.u.name || '')}<br><span class="small muted">${esc(r.u.email || '')}</span></td><td>${esc(r.u.batch || '')}</td><td class="small">${r.g ? `<a href="#group-${esc(r.g.id)}">${esc(r.g.name)}</a>` : '<span class="muted">—</span>'}</td><td class="num">${r.mine.length}</td><td class="num">${r.done}</td><td class="num">${r.max ? r.got + '/' + r.max : '—'}</td>${Object.keys(CO).map(c => `<td class="c">${r.cov.has(c) ? '<span class="dot done"></span>' : ''}</td>`).join('')}<td>${r.miss.length ? `<span class="chip bad">Missing ${r.miss.join(', ')}</span>` : '<span class="chip ok">All COs</span>'}</td><td><button class="btn sm" data-card="${esc(r.u.uid)}">Report card</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No students have registered yet. Share the app link with your class; they register themselves.</div>'}
+  const rows = shown.map(u => ({u, M: marksheetFor(u, D.as, D.subs)}));
+  const cell = t => t.count ? `${t.got}/${t.max}` : '—';
+  main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Marksheets</span></div><h1>Students and marksheets</h1><p class="lede">Marks from the micro-project (group), assignments and online courses (individual). Print one student's marksheet, every student's, or the class marksheet for ${fb ? 'batch ' + esc(fb) : 'all students shown'}.</p>
+    <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="stBatch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label></div>
+    <div class="row"><button class="btn primary" id="stClassPrint" ${rows.length ? '' : 'disabled'}>Print class marksheet</button><button class="btn" id="stClassPdf" ${rows.length ? '' : 'disabled'}>Class marksheet PDF</button><button class="btn" id="stAllPrint" ${rows.length ? '' : 'disabled'}>Print all individual marksheets (${rows.length})</button><button class="btn ghost" id="stCsv">Export CSV</button></div></header>
+    ${rows.length ? `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th><th>Batch</th><th>Group</th><th class="num">Micro-project</th><th class="num">Assignments</th><th class="num">Courses</th><th class="num">Total</th><th class="num">%</th><th></th></tr></thead><tbody>${rows.map(({u, M}) => `<tr><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}<br><span class="small muted">${esc(u.email || '')}</span></td><td>${esc(u.batch || '')}</td><td class="small">${M.g ? `<a href="#group-${esc(M.g.id)}">${esc(M.g.name)}</a>` : '<span class="chip bad">No group</span>'}</td><td class="num">${cell(M.totals.microproject)}</td><td class="num">${cell(M.totals.assignment)}</td><td class="num">${cell(M.totals.course)}</td><td class="num"><b>${M.totals.all.got}/${M.totals.all.max}</b></td><td class="num">${pct(M.totals.all) ?? '—'}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#marksheet-${esc(u.uid)}">View</a><button class="btn sm" data-print="${esc(u.uid)}">Print</button></div></td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted">Totals are marks obtained out of the maximum marks of all activities allotted to the student. Activities not yet evaluated count 0 until marks are given.</p>` : '<div class="empty">No students have registered yet. Share the app link with your class; they register themselves.</div>'}
   </div>`;
   $('#stBatch').onchange = e => { store.set('batchFilter', e.target.value); route(); };
-  $('#stPdf').onclick = () => reportCards('student', rows.map(r => r.u));
-  $$('[data-card]').forEach(b => b.onclick = () => reportCards('student', [rows.find(r => r.u.uid === b.dataset.card).u]));
-  $('#stCsv').onclick = () => csvDownload('nis-sla-marks-register.csv', [['Roll', 'Name', 'Email', 'Batch', 'Group', ...as.map(a => (a.group ? '[Group] ' : '') + a.title + ' (/' + a.maxMarks + ')'), 'Total', 'Out of', 'Missing COs'],
-    ...rows.map(r => [r.u.roll, r.u.name, r.u.email, r.u.batch, r.g?.name || '', ...as.map(a => { if (!r.mine.includes(a)) return 'NA'; const s = subFor(a, r.u); return s ? (s.status === 'graded' ? s.marks : s.status) : 'not submitted'; }), r.got, r.max, r.miss.join(' ')])]);
+  const list = rows.map(r => r.u);
+  $('#stClassPrint').onclick = () => marksheetPDF('class', list, 'print', D);
+  $('#stClassPdf').onclick = () => marksheetPDF('class', list, 'download', D);
+  $('#stAllPrint').onclick = () => marksheetPDF('student', list, 'print', D);
+  $$('[data-print]').forEach(b => b.onclick = () => marksheetPDF('student', [list.find(u => u.uid === b.dataset.print)], 'print', D));
+  $('#stCsv').onclick = () => { const acts = D.as.filter(a => list.some(u => targets(a, u))); csvDownload('nis-sla-marksheet' + (fb ? '-' + fb : '') + '.csv', [['Roll', 'Name', 'Email', 'Batch', 'Group', ...acts.map(a => '[' + KINDS[kindOf(a)].label + '] ' + a.title + ' (/' + a.maxMarks + ')'), 'Micro-project', 'Assignments', 'Courses', 'Total', 'Out of', '%'],
+    ...rows.map(({u, M}) => [u.roll, u.name, u.email, u.batch, M.g?.name || '', ...acts.map(a => { const i = M.items.find(x => x.a.id === a.id); return !i ? 'NA' : i.graded ? i.marks : i.s ? i.s.status : 'not submitted'; }), M.totals.microproject.got, M.totals.assignment.got, M.totals.course.got, M.totals.all.got, M.totals.all.max, pct(M.totals.all) ?? ''])]); };
 }
 
 /* Admin: users and roles */
@@ -506,11 +532,11 @@ async function profileView(main) {
 /* ---------- navigation ---------- */
 function renderNav() {
   const cur = (location.hash || '#home').slice(1);
-  const link = (id, label, numTxt = '', tickable = false) => `<a class="navlink${cur === id || (id === 'home' && /^work-/.test(cur)) || (id === 'home' && /^review-/.test(cur)) || (id === 'groups' && /^group-/.test(cur)) || (id === 'weeks' && cur === 'plan-edit') ? ' active' : ''}" href="#${id}">${tickable ? `<span class="tick${isDone(id) ? ' on' : ''}">${isDone(id) ? '✓' : ''}</span>` : ''}<span>${esc(label)}</span>${numTxt ? `<span class="num">${numTxt}</span>` : ''}</a>`;
+  const link = (id, label, numTxt = '', tickable = false) => `<a class="navlink${cur === id || (id === 'home' && /^work-/.test(cur)) || (id === 'home' && /^review-/.test(cur)) || (id === 'groups' && /^group-/.test(cur)) || (id === 'students' && /^marksheet-/.test(cur)) ? ' active' : ''}" href="#${id}">${tickable ? `<span class="tick${isDone(id) ? ' on' : ''}">${isDone(id) ? '✓' : ''}</span>` : ''}<span>${esc(label)}</span>${numTxt ? `<span class="num">${numTxt}</span>` : ''}</a>`;
   const grp = g => TASKS.filter(t => t.g === g).map(t => link(t.id, t.nav, t.kind === 'Assignment' ? 'A' + t.num : t.kind === 'Micro project' ? 'MP' + t.num : '', true)).join('');
   const staff = isStaff(ME);
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">${staff ? 'Teaching' : 'My work'}</div>${staff ? link('home', 'Dashboard') + link('weeks', 'Weekly plan (15 weeks)') + link('assign', 'Assign a task') + link('groups', 'Groups and micro projects') + link('students', 'Students and report cards') + (ME.role === 'admin' ? link('users', 'Users and roles') : '') : link('home', 'My tasks') + link('weeks', 'Weekly plan (15 weeks)') + link('mygroup', 'My group')}${link('mplist', 'Micro-project list')}${link('profile', 'My profile')}</div>
+    <div class="navgroup"><div class="lbl">${staff ? 'Teaching' : 'My work'}</div>${staff ? link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '') : link('home', 'My activities') + link('mygroup', 'My group') + link('marksheet', 'My marksheet')}${link('mplist', 'Micro-project list')}${link('profile', 'My profile')}</div>
     <div class="navgroup"><div class="lbl">Learning library</div>${link('library', 'Course overview')}</div>
     <div class="navgroup"><div class="lbl">Assignments</div>${grp('Assignments')}</div>
     <div class="navgroup"><div class="lbl">Assignment bank</div>${link('bank', 'More practice, all COs', BANK.filter(b => isDone(b.id)).length + '/' + BANK.length)}</div>
@@ -525,13 +551,17 @@ $('#scrim').onclick = closeMenu;
 async function taskPanel(main, taskId) {
   const hd = main.querySelector('.vhead'); if (!hd) return;
   const box = document.createElement('div'); hd.after(box);
-  if (isStaff(ME)) { box.className = 'panel-assign'; box.innerHTML = `<span>Want your students to do this task?</span><button class="btn primary sm" id="tpAssign">Assign this task</button>`; $('#tpAssign').onclick = () => { assignPrefill = taskId; location.hash = '#assign'; }; return; }
+  if (isStaff(ME)) {
+    box.className = 'panel-assign';
+    if (TASKS.find(t => t.id === taskId)?.g === 'Micro projects') { const ns = MP_LIST.filter(m => m.lab === taskId).map(m => m.n); box.innerHTML = `<span>This lab supports micro project ${ns.join(', ') || 'work'}. Micro projects are allotted to groups.</span><a class="btn primary sm" href="#groups">Groups and micro projects</a>`; return; }
+    box.innerHTML = `<span>Want your students to do this ${taskId === 'courses' ? 'online course' : 'as an assignment'}?</span><button class="btn primary sm" id="tpAssign">Allot this ${taskId === 'courses' ? 'course activity' : 'assignment'}</button>`; $('#tpAssign').onclick = () => { assignPrefill = taskId; location.hash = '#assign'; }; return;
+  }
   try {
-    const as = await API.listAssignments();
-    const mine = as.filter(a => (a.taskId === taskId || catalogItem(a.taskId)?.link === taskId) && targets(a, ME)); if (!mine.length || !box.isConnected) { box.remove(); return; }
+    const as = await API.listAssignments(); const gl = mpItem(myGroup(ME)?.mp)?.lab;
+    const mine = as.filter(a => (a.taskId === taskId || catalogItem(a.taskId)?.link === taskId || (a.group && gl === taskId)) && targets(a, ME)); if (!mine.length || !box.isConnected) { box.remove(); return; }
     const subs = await mySubMap(mine); if (!box.isConnected) return;
     box.className = 'stack';
-    box.innerHTML = mine.map(a => { const s = subs[a.id], st = subState(a, s); return `<div class="panel-assign"><span><b>Assigned to you</b> by ${esc(a.createdByName || 'your teacher')} · due ${esc(fmtDate(a.due))} · <span class="chip ${st.chip}">${esc(st.label)}</span></span><a class="btn primary sm" href="#work-${esc(a.id)}">${s ? 'Open my submission' : 'Submit this task'}</a></div>`; }).join('');
+    box.innerHTML = mine.map(a => { const s = subs[a.id], st = subState(a, s); return `<div class="panel-assign"><span><b>Allotted to you</b> by ${esc(a.createdByName || 'your teacher')} · deadline ${esc(fmtDate(a.due))} · <span class="chip ${st.chip}">${esc(st.label)}</span></span><a class="btn primary sm" href="#work-${esc(a.id)}">${s ? 'Open my submission' : 'Submit'}</a></div>`; }).join('');
   } catch { box.remove(); }
 }
 
@@ -608,7 +638,7 @@ function paintUser() { $('#who').innerHTML = `<span class="nm">${esc(ME.name || 
 
 let removedNotice = false;
 function onUser(u) {
-  ME = u; groupsLoaded = false; GROUPS = []; PLAN = null;
+  ME = u; groupsLoaded = false; GROUPS = [];
   if (u && u.removed) { ME = null; removedNotice = true; API.signOut(); return; }
   if (!u) { show('auth'); authTab('in'); if (removedNotice) { removedNotice = false; authErr({code: 'app/removed'}); } return; }
   if (u.incomplete) { show('auth'); authTab('profile'); return; }

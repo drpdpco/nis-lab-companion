@@ -2,12 +2,19 @@
 
 A web app for the **Network and Information Security** course (self-learning assessment, SLA).
 
-- **Teachers** assign syllabus tasks (assignments, micro projects, assignment-bank tasks or their own) to all students, one batch, or selected students. Then they review submissions, give marks and feedback, return work for revision, and export the marks register.
-- **Students** sign in, see their tasks with due dates, use the built-in notes, labs and AI prompts, and submit an answer, a link to their report or code, and an AI-usage log.
-- **Admin** does everything a teacher does and also sets each user's role (student / teacher / admin).
-- **15-week plan:** the teacher sets the semester start date (a Monday) and edits each week's topics, activities and micro-project milestone. Students see the plan week by week, with the tasks due that week and their group's status.
-- **Micro-project groups:** teachers create groups and allocate one of the 20 micro projects from the department list. Each week a group member writes the group's progress entry, and the teacher approves it or returns it with a remark. Group-work tasks take **one submission per group**, and the marks count for every member.
-- **Report cards (PDF):** from *Students and report cards* or *Groups*, teachers download a report card for one student or group, or for a whole batch at once. It covers individual and group activities, the 15-week progress log, marks, CO coverage, and signature lines for the student, guide and HOD.
+Teachers allot three kinds of activity, each with a submission deadline:
+
+| Activity | Done by | What students submit |
+|---|---|---|
+| **Micro-project** | Group (formed by the teacher) | Summary, report link, GitHub repository, AI declaration. One submission per group; marks count for every member. |
+| **Assignment** | Individual | Answer, optional report/GitHub link, AI declaration |
+| **Online course** (Infosys Springboard, NPTEL, …) | Individual | Course name, platform, completion date, certificate link and ID |
+
+- **Teachers** form the micro-project groups and allot one of the 20 micro projects from the department list to each group. They allot activities to all students or groups, one batch, or selected students or groups. Then they evaluate submissions, give marks and feedback, or return work for revision.
+- **Students** see their activities and deadlines, use the built-in notes, labs and AI prompts, and submit by the deadline. Late submissions are accepted but marked *Late*.
+- **AI declaration:** every assignment and micro-project submission records the AI tools used (GitHub Copilot, ChatGPT, Claude, Gemini, …) and how they were used, or states that no AI was used. Teachers see it while evaluating, and it is printed on the marksheet.
+- **Marksheets:** each student can view and print their own marksheet (*My marksheet*). Teachers print any student's marksheet, all individual marksheets of a batch, or the class marksheet (a landscape table of every activity, with totals and percentage). Print opens the PDF with the print dialog; it can also be downloaded.
+- **Admin** does everything a teacher does and also sets each user's role (student / teacher / admin), and removes accounts.
 - **Working labs in the browser:** digital signatures, RSA, PGP-style email, Caesar, AES and RSA, Diffie–Hellman, an attack simulator, DAC/MAC/RBAC, audio and image steganography, a client/server handshake, a two-technique comparison, an MFA report builder and an X.509 certificate generator.
 
 It is a static site, so it is hosted free on **GitHub Pages**. Logins and data use **Firebase** (free Spark plan).
