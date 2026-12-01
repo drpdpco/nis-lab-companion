@@ -107,6 +107,7 @@ const Demo = {
   async deleteAssignment(id) { delete this.d.assignments[id]; for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].assignmentId === id) delete this.d.submissions[k]; this.write(); },
   async listSubmissions(f = {}) { return Object.values(this.d.submissions).filter(s => (!f.studentId || s.studentId === f.studentId) && (!f.assignmentId || s.assignmentId === f.assignmentId) && (!f.member || (s.members || []).includes(f.member))); },
   async saveSubmission(id, data) { this.d.submissions[id] = {...(this.d.submissions[id] || {}), ...data, id}; this.write(); },
+  async deleteSubmission(id) { delete this.d.submissions[id]; this.write(); },
   async gradeSubmission(id, patch) { Object.assign(this.d.submissions[id], patch); this.write(); }
 };
 
@@ -167,6 +168,7 @@ const Fire = {
   async deleteAssignment(id) { const subs = await this.listSubmissions({assignmentId: id}); const b = this.fs.batch(); subs.forEach(s => b.delete(this.fs.collection('submissions').doc(s.id))); b.delete(this.fs.collection('assignments').doc(id)); await b.commit(); },
   async listSubmissions(f = {}) { let q = this.fs.collection('submissions'); if (f.studentId) q = q.where('studentId', '==', f.studentId); if (f.assignmentId) q = q.where('assignmentId', '==', f.assignmentId); if (f.member) q = q.where('members', 'array-contains', f.member); const s = await q.get(); return s.docs.map(d => ({id: d.id, ...d.data()})); },
   saveSubmission(id, data) { return this.fs.collection('submissions').doc(id).set(data, {merge: true}); },
+  deleteSubmission(id) { return this.fs.collection('submissions').doc(id).delete(); },
   gradeSubmission(id, patch) { return this.fs.collection('submissions').doc(id).update(patch); }
 };
 
@@ -204,6 +206,13 @@ const roleChip = r => `<span class="role ${esc(r)}">${esc(r)}</span>`;
 const coChips = co => (co || []).map(c => `<span class="chip co" title="${esc(CO[c] || '')}">${esc(c)}</span>`).join('');
 const loading = (main, what) => { main.innerHTML = `<div class="wrap"><div class="empty">Loading ${what}…</div></div>`; };
 function failed(main, e) { main.innerHTML = `<div class="wrap"><div class="verdict bad">${esc(errMsg(e))}</div><div class="row"><button class="btn" onclick="route()">Try again</button></div></div>`; }
+/* two-step delete: first click asks, second click (within 5 s) runs */
+function twoStep(btn, ask, run) {
+  btn.addEventListener('click', async () => {
+    if (btn.dataset.confirm !== '1') { const was = btn.textContent; btn.dataset.confirm = '1'; btn.dataset.was = was; btn.textContent = ask; btn.classList.add('danger'); setTimeout(() => { if (btn.isConnected && btn.dataset.confirm === '1') { btn.dataset.confirm = ''; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); } }, 5000); return; }
+    btn.dataset.confirm = ''; btn.disabled = true; try { await run(); } catch (e) { toast(errMsg(e)); btn.disabled = false; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); }
+  });
+}
 function csvDownload(name, rows) { const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"'; return saveFile(name, rows.map(r => r.map(q).join(',')).join('\r\n')); }
 
 /* Downloads outside Claude: a normal browser download */
@@ -326,14 +335,11 @@ async function teacherHome(main) {
     <div class="stats"><div class="stat"><b>${as.length}</b><span>Activities allotted</span></div><div class="stat${pending.length ? ' warn' : ''}"><b>${pending.length}</b><span>Waiting for evaluation</span></div><div class="stat"><b>${GROUPS.length}</b><span>Groups</span></div><div class="stat"><b>${studs.length}</b><span>Students</span></div></div>
     ${sec('Evaluate', 'Waiting for evaluation', pending.length ? `<div class="tw"><table class="t"><thead><tr><th>Student / group</th><th>Activity</th><th>Submitted</th><th></th></tr></thead><tbody>${pending.sort((x, y) => x.submittedAt - y.submittedAt).map(s => { const a = as.find(x => x.id === s.assignmentId); return a ? `<tr><td>${s.groupId ? `<span class="chip">Group</span> ${esc(s.groupName || '')}` : esc(s.roll ? s.roll + ' · ' : '') + esc(s.studentName || '')}<br><span class="small muted">${esc(s.batch || '')}</span></td><td>${kindChip(a)} ${esc(a.title)}</td><td class="small">${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td><a class="btn sm primary" href="#review-${esc(a.id)}" data-pick="${esc(s.groupId || s.studentId)}">Evaluate</a></td></tr>` : ''; }).join('')}</tbody></table></div>` : '<div class="empty">Nothing waiting. New submissions appear here.</div>')}
     ${sec('Activities', 'All allotted activities', `<label class="row small"><input type="checkbox" id="mineOnly" ${mineOnly ? 'checked' : ''}> Show only activities I allotted</label>
-      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Allotted to</th><th>Deadline</th><th class="num">Submitted</th><th class="num">Evaluated</th><th></th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${kindChip(a)} ${coChips(a.co)} · ${esc(a.createdByName || '')}</span></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${esc(fmtDate(a.due))}${a.due && a.due < today() ? ' <span class="chip bad">Passed</span>' : ''}</td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#review-${esc(a.id)}">Open</a>${ME.role === 'admin' || a.createdBy === ME.uid ? `<button class="btn sm ghost" data-del="${esc(a.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No activities yet. Start with <a href="#assign">Allot an activity</a>.</div>'}`)}
+      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Allotted to</th><th>Deadline</th><th class="num">Submitted</th><th class="num">Evaluated</th><th></th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${kindChip(a)} ${coChips(a.co)} · ${esc(a.createdByName || '')}</span></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${esc(fmtDate(a.due))}${a.due && a.due < today() ? ' <span class="chip bad">Passed</span>' : ''}</td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#review-${esc(a.id)}">Open</a><button class="btn sm ghost" data-del="${esc(a.id)}">Delete</button></div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No activities yet. Start with <a href="#assign">Allot an activity</a>.</div>'}`)}
   </div>`;
   $('#mineOnly').onchange = e => { store.set('mineOnly', e.target.checked); route(); };
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pick; }));
-  $$('[data-del]').forEach(b => b.onclick = async () => {
-    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Confirm delete'; b.classList.add('primary'); setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ''; b.textContent = 'Delete'; b.classList.remove('primary'); } }, 4000); return; }
-    b.disabled = true; try { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); } catch (e) { toast(errMsg(e)); b.disabled = false; }
-  });
+  $$('[data-del]').forEach(b => twoStep(b, 'Confirm: delete activity and all its submissions', async () => { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); }));
 }
 
 /* Teacher: allot an activity */
@@ -419,7 +425,7 @@ async function reviewView(main, id) {
     const s = sel && sm[sel];
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
       <div class="row small muted"><span>${esc(targetLabel(a))}</span><span>· Deadline ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
-      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the related lab</a>` : ''}</div></header>
+      <div class="row"><button class="btn" id="rvCsv">Export marks (CSV)</button><button class="btn ghost" id="rvDel">Delete this activity</button>${catalogItem(a.taskId)?.link ? `<a class="btn ghost" href="#${esc(catalogItem(a.taskId).link)}">Open the related lab</a>` : ''}</div></header>
       ${G ? '<p class="small muted">Group activity: one submission per group. Marks you give count for every member of the group.</p>' : ''}
       <div class="tw"><table class="t"><thead><tr><th>${G ? 'Group' : 'Roll'}</th><th>${G ? 'Members and micro project' : 'Student'}</th><th>Batch</th><th>Status</th><th>Submitted</th><th>AI declared</th><th class="num">Marks</th><th></th></tr></thead><tbody>${studs.map(u => { const x = sm[u.uid], st = subState(a, x); return `<tr class="${sel === u.uid ? 'sel' : ''}">${G ? `<td><b>${esc(u.name || '')}</b></td><td class="small">${esc(u.members || '')}${u.mp ? '<br><span class="muted">' + esc(u.mp) + '</span>' : ''}</td>` : `<td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}</td>`}<td>${esc(u.batch || '')}</td><td><span class="chip ${st.chip}">${esc(st.k === 'graded' ? 'Evaluated' : st.label)}</span></td><td class="small">${esc(x ? fmtTime(x.submittedAt) : '—')}${isLate(a, x) ? ' <span class="chip bad">Late</span>' : ''}</td><td class="small">${K === 'course' ? '—' : esc(x ? aiText(x) : '')}</td><td class="num">${x?.status === 'graded' ? esc(String(x.marks)) : ''}</td><td>${x ? `<button class="btn sm${sel === u.uid ? ' primary' : ''}" data-open="${esc(u.uid)}">${x.status === 'submitted' ? 'Evaluate' : 'Open'}</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">No ${G ? 'groups' : 'students'} match this activity yet.${G ? ' Form groups under <a href="#groups">Groups and micro projects</a>.' : ''}</td></tr>`}</tbody></table></div>
       ${s ? sec('Submission', G ? esc('Group: ' + (s.groupName || '')) : esc((s.roll ? s.roll + ' · ' : '') + s.studentName), `<div class="card stack">
@@ -431,11 +437,16 @@ async function reviewView(main, id) {
         <div class="grid3"><label class="f">Marks out of ${esc(String(a.maxMarks))}<input type="number" id="gMarks" min="0" max="${esc(String(a.maxMarks))}" step="0.5" value="${s.status === 'graded' ? esc(String(s.marks)) : ''}"></label></div>
         <label class="f">Feedback to the ${G ? 'group' : 'student'}<textarea id="gFb" rows="3">${esc(s.feedback || '')}</textarea></label>
         <div class="verdict bad" id="gErr" hidden></div>
-        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
+        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button><button class="btn ghost" id="gDel">Delete submission</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
     </div>`;
     $$('[data-open]').forEach(b => b.onclick = () => { sel = b.dataset.open; render(); $('#gMarks')?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
     $('#rvCsv').onclick = () => csvDownload(('marks-' + a.title).replace(/[^\w-]+/g, '-').slice(0, 60) + '.csv', [[G ? 'Group' : 'Roll', G ? 'Members' : 'Name', 'Batch', 'Status', 'Submitted', 'Late', 'AI tools', 'Marks', 'Max marks', 'Feedback'], ...studs.map(u => { const x = sm[u.uid]; return [G ? u.name : u.roll, G ? u.members : u.name, u.batch, subState(a, x).label, x ? fmtTime(x.submittedAt) : '', isLate(a, x) ? 'yes' : '', x ? aiText(x) : '', x?.status === 'graded' ? x.marks : '', a.maxMarks, x?.feedback || '']; })]);
+    twoStep($('#rvDel'), `Confirm: delete activity and ${subs.length} submission${subs.length === 1 ? '' : 's'}`, async () => { await API.deleteAssignment(a.id); toast('Activity and its submissions deleted.'); location.hash = '#home'; });
     if (!s) return;
+    twoStep($('#gDel'), 'Confirm: delete this submission', async () => {
+      await API.deleteSubmission(s.id); const k = key(s); delete sm[k]; const ix = subs.indexOf(s); if (ix >= 0) subs.splice(ix, 1); sel = null;
+      toast(G ? 'Submission deleted. The group can submit again.' : 'Submission deleted. The student can submit again.'); render();
+    });
     const err = $('#gErr'); const fail = m => { err.textContent = m; err.hidden = false; };
     $('#gSave').onclick = async () => {
       const m = $('#gMarks').value; const n = +m;

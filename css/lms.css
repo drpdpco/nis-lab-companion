@@ -61,3 +61,4 @@ tr.sel td{background:var(--accent-soft)}
 fieldset.card{margin:0}
 .aibox{background:var(--bg)}
 .aibox legend{font-weight:600;font-size:.85rem;padding:0 6px}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
