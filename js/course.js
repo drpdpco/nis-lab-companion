@@ -220,19 +220,22 @@ async function sessionsView(main, aid) {
 
 async function catalogView(main) {
   loading(main, 'the list'); await refreshCatalog(); await refreshGroups();
+  const acts = await API.listAssignments().catch(() => []);
+  const allotted = id => acts.filter(a => a.catalogId === id);
   const admin = ME.role === 'admin';
   let editing = null, removed = [];
   const fileCount = i => (i.attachments || []).length + (i.links || []).length;
   const table = kind => {
     const list = CATALOG_ITEMS.filter(i => i.kind === kind);
     if (!list.length) return `<div class="empty">${admin ? `No ${kind === 'assignment' ? 'assignments' : 'micro projects'} yet. Use <b>Add ${kind === 'assignment' ? 'assignment' : 'micro project'}</b> to upload the first one.` : 'The admin has not uploaded any yet.'}</div>`;
-    return `<div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>${kind === 'assignment' ? 'Assignment' : 'Micro project'}</th><th>COs</th><th class="num">Marks</th>${kind === 'microproject' ? '<th>Allotted to</th>' : ''}<th></th></tr></thead><tbody>${list.map(i => { const gs = kind === 'microproject' ? GROUPS.filter(g => mpId(g.mp) === i.id) : [];
-      return `<tr><td class="num mono">${esc(String(i.no ?? ''))}</td><td><b>${esc(i.title)}</b>${i.description && i.description !== i.title ? `<br><span class="small muted">${esc(short(i.description, 160))}</span>` : ''}${fileCount(i) ? `<br><span class="chip">${fileCount(i)} file${fileCount(i) === 1 ? '' : 's'}</span>` : ''}</td><td>${coChips(i.co)}</td><td class="num">${esc(String(i.marks ?? ''))}</td>${kind === 'microproject' ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : ''}
+    return `<div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>${kind === 'assignment' ? 'Assignment' : 'Micro project'}</th><th>COs</th><th class="num">Marks</th>${kind === 'microproject' ? '<th>Allotted to</th>' : '<th>Deadline</th><th>Allotted</th>'}<th></th></tr></thead><tbody>${list.map(i => { const gs = kind === 'microproject' ? GROUPS.filter(g => mpId(g.mp) === i.id) : [];
+      return `<tr><td class="num mono">${esc(String(i.no ?? ''))}</td><td><b>${esc(i.title)}</b>${i.description && i.description !== i.title ? `<br><span class="small muted">${esc(short(i.description, 160))}</span>` : ''}${fileCount(i) ? `<br><span class="chip">${fileCount(i)} file${fileCount(i) === 1 ? '' : 's'}</span>` : ''}</td><td>${coChips(i.co)}</td><td class="num">${esc(String(i.marks ?? ''))}</td>${kind === 'microproject' ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : `<td class="small">${i.due ? esc(fmtDate(i.due)) : '<span class="muted">Teacher sets it</span>'}</td><td class="small">${allotted(i.id).length ? allotted(i.id).map(a => `<span class="chip ok">${esc(targetLabel(a))} · due ${esc(fmtDate(a.due))}</span>`).join(' ') : '<span class="muted">Not yet</span>'}</td>`}
         <td><div class="row" style="flex-wrap:nowrap">${kind === 'assignment' ? `<button class="btn sm primary" data-allot="${esc(i.id)}">Allot to class</button>` : `<button class="btn sm primary" data-allotmp="${esc(i.id)}">Allot to a group</button>`}${admin ? `<button class="btn sm" data-cedit="${esc(i.id)}">Edit</button><button class="btn sm del" data-cdel="${esc(i.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
   };
   const editorHtml = () => { const e = editing; const M = e.kind === 'microproject';
     return `<form class="card stack" id="ceForm" novalidate><h2>${e.id ? 'Edit' : 'Add'} ${M ? 'micro project' : 'assignment'}</h2>
-      <div class="grid3"><label class="f"><span class="req">Number</span><input type="number" id="ceNo" min="1" value="${esc(String(e.no ?? ''))}"></label><label class="f"><span class="req">Default marks</span><input type="number" id="ceMarks" min="1" max="100" value="${esc(String(e.marks ?? (M ? 25 : 10)))}"></label></div>
+      <div class="grid3"><label class="f"><span class="req">Number</span><input type="number" id="ceNo" min="1" value="${esc(String(e.no ?? ''))}"></label><label class="f"><span class="req">Default marks</span><input type="number" id="ceMarks" min="1" max="100" value="${esc(String(e.marks ?? KINDS[e.kind].marks))}"></label>${M ? '' : `<label class="f">Submission deadline (optional)<input type="date" id="ceDue" value="${esc(e.due || '')}"></label>`}</div>
+      ${M ? '' : '<p class="small muted" style="margin:0">If you set a deadline, it is filled in when a teacher allots this assignment; the teacher can still change it. Leave it empty to let each teacher decide.</p>'}
       <label class="f"><span class="req">Title</span><input type="text" id="ceTitle" maxlength="400" value="${esc(e.title || '')}"></label>
       <label class="f">Description / questions for students<textarea id="ceDesc" rows="5" maxlength="8000">${esc(e.description || '')}</textarea></label>
       <div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-ceco="${c}" ${(e.co || []).includes(c) ? 'checked' : ''}> ${c}</label>`).join('')}</div>
@@ -242,10 +245,10 @@ async function catalogView(main) {
       <div class="row"><button class="btn primary" type="submit" id="ceSave">Save</button><button class="btn ghost" type="button" id="ceCancel">Cancel</button></div></form>`; };
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>Assignment and micro-project list</h1>
-      <p class="lede">${admin ? 'Upload the department\'s assignments and micro projects here, with question papers and guideline files. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Uploaded by the admin. Allot an assignment to your class, or a micro project to a student group.'}</p>
+      <p class="lede">${admin ? 'Upload Assignment 1 to ' + ASSIGNMENTS_PLANNED + ' as you give them, and the micro projects, with question papers and guideline files. You can set a submission deadline for each assignment, or leave it to the teachers. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Uploaded by the admin. Allot an assignment to your class, or a micro project to a student group.'}</p>
       ${admin ? `<div class="row"><button class="btn primary" id="ceAddA">Add assignment</button><button class="btn primary" id="ceAddM">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
       ${editing ? editorHtml() : ''}
-      ${sec('Individual activity', 'Assignments', table('assignment'))}
+      ${sec('Individual activity', (n => `Assignments · ${n <= ASSIGNMENTS_PLANNED ? n + ' of ' + ASSIGNMENTS_PLANNED : n} uploaded`)(CATALOG_ITEMS.filter(i => i.kind === 'assignment').length), table('assignment'))}
       ${sec('Group activity', 'Micro projects', table('microproject'))}</div>`;
     $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
     $$('[data-allotmp]').forEach(b => b.onclick = () => { newGroupMp = b.dataset.allotmp; location.hash = '#groups'; });
@@ -262,7 +265,7 @@ async function catalogView(main) {
     });
     if (!editing) return;
     $$('[data-cerm]').forEach(b => b.onclick = () => { removed.push(b.dataset.cerm); keep(); editing.attachments = editing.attachments.filter(f => f.id !== b.dataset.cerm); render(); });
-    const keep = () => { editing.no = $('#ceNo').value; editing.marks = $('#ceMarks').value; editing.title = $('#ceTitle').value; editing.description = $('#ceDesc').value; editing.co = $$('[data-ceco]').filter(c => c.checked).map(c => c.dataset.ceco); editing.links = parseLinks($('#ceLinks').value); };
+    const keep = () => { editing.no = $('#ceNo').value; editing.marks = $('#ceMarks').value; editing.title = $('#ceTitle').value; editing.description = $('#ceDesc').value; editing.co = $$('[data-ceco]').filter(c => c.checked).map(c => c.dataset.ceco); editing.links = parseLinks($('#ceLinks').value); if ($('#ceDue')) editing.due = $('#ceDue').value; };
     $('#ceCancel').onclick = () => { editing = null; render(); };
     $('#ceForm').addEventListener('submit', async ev => {
       ev.preventDefault(); keep(); const err = $('#ceErr'); const fail = m => { err.textContent = m; err.hidden = false; };
@@ -275,7 +278,7 @@ async function catalogView(main) {
       const b = $('#ceSave'); b.disabled = true;
       try {
         const up = files.length ? await uploadAll(files, t => { b.textContent = t; }) : [];
-        const data = {kind: editing.kind, no: +editing.no, title: editing.title.trim(), description: editing.description.trim(), co: editing.co, marks: +editing.marks, lab: '', attachments: [...editing.attachments, ...up], links: editing.links, updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
+        const data = {kind: editing.kind, no: +editing.no, title: editing.title.trim(), description: editing.description.trim(), co: editing.co, marks: +editing.marks, due: editing.kind === 'assignment' ? (editing.due || '') : '', lab: '', attachments: [...editing.attachments, ...up], links: editing.links, updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
         await API.saveCatalog(editing.id, data); if (removed.length) await API.deleteFiles(removed).catch(() => {});
         await refreshCatalog(); toast('Saved. Teachers can see it now.'); editing = null; render();
       } catch (er) { fail(errMsg(er)); b.disabled = false; b.textContent = 'Save'; }
@@ -302,6 +305,7 @@ function marksheetFor(u, as, subs) {
 /* SLA marks scheme: micro-project 20 + assignments 15 + online course 15 = 50, converted to out of 25.
    Each category is scaled: marks obtained ÷ maximum marks of the activities allotted in it × its weight
    (so five assignments of 15 each together count for 15). Not-yet-evaluated work counts 0. */
+const ASSIGNMENTS_PLANNED = 5;
 const SCHEME = {microproject: 20, assignment: 15, course: 15}, SCHEME_TOTAL = 50, FINAL_OUT_OF = 25;
 const r2 = n => Math.round(n * 100 + 1e-9) / 100;
 function convert(T) {

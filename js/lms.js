@@ -468,7 +468,7 @@ async function assignView(main) {
         <div class="grid2"><label class="f">Files: PDF, Word, PPT, Excel, images, ZIP (up to ${MAX_FILES} files, 5 MB each)<input type="file" id="asFiles" multiple accept="${FILE_ACCEPT}"></label><label class="f">Links, one per line (Google Drive, YouTube, website)<textarea id="asLinks" rows="2" placeholder="https://drive.google.com/…"></textarea></label></div>
         <div class="small muted" id="asFileInfo"></div></div>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
-      <div class="grid3"><label class="f"><span class="req">Submission deadline</span><input type="date" id="asDue" value="${due}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
+      <div class="grid3"><label class="f"><span class="req">Submission deadline</span><input type="date" id="asDue" value="${due}"><span class="small muted" id="asDueHint"></span></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
       <div class="stack" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
         <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
         <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
@@ -491,7 +491,7 @@ async function assignView(main) {
   };
   const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); };
   const listItem = v => v && v.startsWith('cat:') ? LIST.find(i => i.id === v.slice(4)) : null;
-  const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || KINDS[c.kind]?.marks || 15; };
+  const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || KINDS[c.kind]?.marks || 15; if (c.due) { $('#asDue').value = c.due; $('#asDueHint').textContent = 'Deadline set by the admin. You can change it.'; } else $('#asDueHint').textContent = ''; };
   $$('[name=asKind]').forEach(r => r.onchange = () => setKind(r.value));
   $$('[name=asT]').forEach(r => r.onchange = syncT);
   $('#asMax').addEventListener('input', () => { $('#asMax').dataset.touched = '1'; });
@@ -547,6 +547,7 @@ async function reviewView(main, id) {
     const s = sel && sm[sel];
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>
       <div class="row small muted"><span>${esc(targetLabel(a))}</span><span>· Deadline ${esc(fmtDate(a.due))}</span><span>· Max ${esc(String(a.maxMarks))} marks</span><span>· ${subs.filter(x => key(x) && x.status !== 'returned').length}/${studs.length} ${G ? 'groups' : 'students'} submitted</span></div>
+      <div class="row" style="align-items:flex-end"><label class="f">Submission deadline<input type="date" id="rvDue" value="${esc(a.due || '')}"></label><button class="btn" id="rvDueSave">Change deadline</button></div>
       <div class="row">${G ? `<a class="btn" href="#sessions-${esc(a.id)}">Practical sessions and attendance (${nSes})</a>` : ''}<button class="btn" id="rvCsv">Export marks (CSV)</button><button class="btn del" id="rvDel">Delete this activity</button></div></header>
       ${catSrc ? attachmentsHtml(catSrc, false, G ? 'Micro-project files from the list (each group sees its own micro project)' : 'Files from the assignment list (uploaded by the admin)') : ''}
       ${attachmentsHtml(a, true)}
@@ -570,6 +571,10 @@ async function reviewView(main, id) {
     </div>`;
     $$('[data-open]').forEach(b => b.onclick = () => { sel = b.dataset.open; render(); ($('#gMarks') || $('#gAll'))?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
     wireAttachments(a, true, render, catSrc?.attachments || []);
+    $('#rvDueSave').onclick = async () => {
+      const v = $('#rvDue').value; if (!v) return toast('Choose the new deadline.'); if (v === a.due) return toast('That is already the deadline.');
+      try { await API.updateAssignment(a.id, {due: v}); a.due = v; toast('Deadline changed to ' + fmtDate(v) + '. Students see the new date.'); render(); } catch (e) { toast(errMsg(e)); }
+    };
     $('#rvCsv').onclick = () => G ? csvDownload(('marks-' + a.title).replace(/[^\w-]+/g, '-').slice(0, 60) + '.csv', [['Group', 'Roll', 'Name', 'Batch', 'Status', 'Submitted', 'Late', 'AI tools', 'Sessions attended', 'Sessions held', 'Attendance marks (of ' + A + ')', 'Submission marks (of ' + S + ')', 'Total marks', 'Max marks', 'Feedback'],
       ...studs.flatMap(u => { const x = sm[u.uid], g = GROUPS.find(y => y.id === u.uid); const ms = g ? [...(g.memberInfo || [])].sort(byRoll) : x ? membersOf(x) : [];
         return ms.map(m => { const t = attOf(a, m.uid), sub = subOf(a, x, m.uid), mk = marksOf(a, x, m.uid); return [u.name, m.roll || '', m.name || '', u.batch || '', subState(a, x, m.uid).label, x ? fmtTime(x.submittedAt) : '', isLate(a, x) ? 'yes' : '', x ? aiText(x) : '', t.present, t.total, t.marks, sub ?? '', mk ?? '', a.maxMarks, x?.feedback || '']; }); })])
