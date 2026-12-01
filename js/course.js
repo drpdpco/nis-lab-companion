@@ -29,7 +29,7 @@ let CATALOG_ITEMS = [], catalogLoaded = false;
 async function refreshCatalog() { try { CATALOG_ITEMS = (await API.listCatalog()).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || (+a.no || 0) - (+b.no || 0) || String(a.title).localeCompare(String(b.title))); } catch { CATALOG_ITEMS = []; } catalogLoaded = true; return CATALOG_ITEMS; }
 const mpId = x => typeof x === 'number' || /^\d+$/.test(String(x)) ? 'mp-' + String(x).padStart(2, '0') : String(x || '');
 /* a micro project by list id (or the old number): the admin's entry, else the built-in list */
-const mpItem = x => { if (!x || x === 'custom') return null; const id = mpId(x); const c = CATALOG_ITEMS.find(i => i.id === id && i.kind === 'microproject'); if (c) return {...c, n: c.no, co: c.co || [], lab: c.lab || ''}; const m = MP_LIST.find(m => mpId(m.n) === id); return m ? {...m, id, no: m.n, attachments: [], links: []} : null; };
+const mpItem = x => { if (!x || x === 'custom') return null; const id = mpId(x); const c = CATALOG_ITEMS.find(i => i.id === id && i.kind === 'microproject'); return c ? {...c, n: c.no, co: c.co || [], lab: c.lab || ''} : null; };
 const mpShort = (x, len = 70) => { const m = mpItem(x); return m ? 'MP ' + (m.no ?? '') + ': ' + (m.title.length > len ? m.title.slice(0, len) + '…' : m.title) : 'Not allotted'; };
 const BUILTIN_LIST = () => [
   ...TASKS.filter(t => t.g === 'Assignments').map((t, i) => ['asg-' + t.id, {kind: 'assignment', no: i + 1, title: t.title, description: t.task, co: t.co, marks: 10, lab: t.id}]),
@@ -151,7 +151,7 @@ async function catalogView(main) {
   const fileCount = i => (i.attachments || []).length + (i.links || []).length;
   const table = kind => {
     const list = CATALOG_ITEMS.filter(i => i.kind === kind);
-    if (!list.length) return `<div class="empty">${admin ? `No ${kind === 'assignment' ? 'assignments' : 'micro projects'} yet. Add them one by one, or use <b>Add the built-in NIS list</b>.` : 'The admin has not uploaded any yet.'}</div>`;
+    if (!list.length) return `<div class="empty">${admin ? `No ${kind === 'assignment' ? 'assignments' : 'micro projects'} yet. Use <b>Add ${kind === 'assignment' ? 'assignment' : 'micro project'}</b> to upload the first one.` : 'The admin has not uploaded any yet.'}</div>`;
     return `<div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>${kind === 'assignment' ? 'Assignment' : 'Micro project'}</th><th>COs</th><th class="num">Marks</th>${kind === 'microproject' ? '<th>Allotted to</th>' : ''}<th></th></tr></thead><tbody>${list.map(i => { const gs = kind === 'microproject' ? GROUPS.filter(g => mpId(g.mp) === i.id) : [];
       return `<tr><td class="num mono">${esc(String(i.no ?? ''))}</td><td><b>${esc(i.title)}</b>${i.description && i.description !== i.title ? `<br><span class="small muted">${esc(short(i.description, 160))}</span>` : ''}${fileCount(i) ? `<br><span class="chip">${fileCount(i)} file${fileCount(i) === 1 ? '' : 's'}</span>` : ''}</td><td>${coChips(i.co)}</td><td class="num">${esc(String(i.marks ?? ''))}</td>${kind === 'microproject' ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : ''}
         <td><div class="row" style="flex-wrap:nowrap">${kind === 'assignment' ? `<button class="btn sm primary" data-allot="${esc(i.id)}">Allot to class</button>` : `<button class="btn sm primary" data-allotmp="${esc(i.id)}">Allot to a group</button>`}${admin ? `<button class="btn sm" data-cedit="${esc(i.id)}">Edit</button><button class="btn sm del" data-cdel="${esc(i.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -169,7 +169,7 @@ async function catalogView(main) {
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>Assignment and micro-project list</h1>
       <p class="lede">${admin ? 'Upload the department\'s assignments and micro projects here, with question papers and guideline files. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Uploaded by the admin. Allot an assignment to your class, or a micro project to a student group.'}</p>
-      ${admin ? `<div class="row"><button class="btn primary" id="ceAddA">Add assignment</button><button class="btn primary" id="ceAddM">Add micro project</button><button class="btn ghost" id="ceImport">Add the built-in NIS list</button></div>` : ''}</header>
+      ${admin ? `<div class="row"><button class="btn primary" id="ceAddA">Add assignment</button><button class="btn primary" id="ceAddM">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
       ${editing ? editorHtml() : ''}
       ${sec('Individual activity', 'Assignments', table('assignment'))}
       ${sec('Group activity', 'Micro projects', table('microproject'))}</div>`;
@@ -181,10 +181,10 @@ async function catalogView(main) {
     $('#ceAddM').onclick = () => { editing = blank('microproject'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
     $$('[data-cedit]').forEach(b => b.onclick = () => { const i = CATALOG_ITEMS.find(x => x.id === b.dataset.cedit); editing = {...i, attachments: [...(i.attachments || [])], links: [...(i.links || [])]}; removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
     $$('[data-cdel]').forEach(b => twoStep(b, 'Confirm delete', async () => { await API.deleteCatalog(b.dataset.cdel); await refreshCatalog(); toast('Removed from the list. Activities already allotted are not affected.'); render(); }));
-    twoStep($('#ceImport'), 'Confirm: add 39 built-in items', async () => {
-      const have = new Set(CATALOG_ITEMS.map(i => i.id)); const now = Date.now(); let n = 0;
-      for (const [id, d] of BUILTIN_LIST()) if (!have.has(id)) { await API.saveCatalog(id, {...d, attachments: [], links: [], createdAt: now, updatedAt: now}); n++; }
-      await refreshCatalog(); toast(n ? n + ' items added to the list.' : 'The built-in items are already in the list.'); render();
+    if ($('#ceClear')) twoStep($('#ceClear'), `Confirm: delete all ${CATALOG_ITEMS.length} assignments and micro projects`, async () => {
+      const ids = CATALOG_ITEMS.map(i => i.id); let n = 0;
+      for (const id of ids) { $('#ceClear').textContent = `Deleting ${++n} of ${ids.length}…`; await API.deleteCatalog(id); }
+      await refreshCatalog(); toast('The list is empty. Add your own assignments and micro projects.'); render();
     });
     if (!editing) return;
     $$('[data-cerm]').forEach(b => b.onclick = () => { removed.push(b.dataset.cerm); keep(); editing.attachments = editing.attachments.filter(f => f.id !== b.dataset.cerm); render(); });

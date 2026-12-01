@@ -691,8 +691,8 @@ async function taskPanel(main, taskId) {
   const box = document.createElement('div'); hd.after(box);
   if (isStaff(ME)) {
     box.className = 'panel-assign';
-    if (TASKS.find(t => t.id === taskId)?.g === 'Micro projects') { const ns = MP_LIST.filter(m => m.lab === taskId).map(m => m.n); box.innerHTML = `<span>This lab supports micro project ${ns.join(', ') || 'work'}. Micro projects are allotted to groups.</span><a class="btn primary sm" href="#groups">Groups and micro projects</a>`; return; }
-    box.innerHTML = `<span>Want your students to do this ${taskId === 'courses' ? 'online course' : 'as an assignment'}?</span><button class="btn primary sm" id="tpAssign">Allot this ${taskId === 'courses' ? 'course activity' : 'assignment'}</button>`; $('#tpAssign').onclick = () => { assignPrefill = taskId; location.hash = '#assign'; }; return;
+    if (taskId === 'courses') { box.innerHTML = `<span>Want your students to do an online course?</span><button class="btn primary sm" id="tpAssign">Allot a course activity</button>`; $('#tpAssign').onclick = () => { assignPrefill = 'courses'; location.hash = '#assign'; }; return; }
+    box.innerHTML = `<span>Assignments and micro projects are allotted from the admin's list. In the list, set "Related lab" to link an item to this page.</span><a class="btn primary sm" href="#catalog">Assignment and micro-project list</a>`; return;
   }
   try {
     const as = await API.listAssignments(); const gl = mpItem(myGroup(ME)?.mp)?.lab;
