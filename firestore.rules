@@ -62,6 +62,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Settings. 'k6' (K-6 sheet heading and course list) is read by everyone with a profile,
+    // because students pick their K-6 course; 'k6students' (enrolment and seat numbers) by staff only.
+    match /settings/{sid} {
+      allow read: if isStaff() || (sid == 'k6' && hasProfile());
+      allow write: if isStaff();
+    }
+
     // Files teachers upload for activities, stored in 700 KB pieces (fileChunks).
     // Everyone with a profile can download them; only staff upload or delete.
     match /files/{fid} {

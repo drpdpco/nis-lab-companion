@@ -447,6 +447,10 @@ async function courseRoute(main, id) {
     if (!staff) { main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Micro project</span></div><h1>Your activities</h1><p class="lede">Your teacher allots assignments to you and one micro project to your group. You can see them under My activities and My group.</p><div class="row"><a class="btn primary" href="#home">My activities</a><a class="btn" href="#mygroup">My group</a></div></header></div>`; return true; }
     currentCtx = 'Assignment and micro-project list'; await catalogView(main); return true;
   }
+  if (id === 'k6') {
+    if (!staff) { main.innerHTML = `<div class="wrap"><div class="empty">This page is for teachers. <a href="#home">Go to my tasks</a></div></div>`; return true; }
+    currentCtx = 'Teacher: MSBTE Format K-6 (SLA marks)'; await k6View(main); return true;
+  }
   if (id === 'mygroup') { currentCtx = 'Micro-project group'; await myGroupView(main); return true; }
   if (id === 'marksheet') { currentCtx = 'Student marksheet'; await marksheetView(main, null); return true; }
   if (id === 'groups' || id.startsWith('group-') || id.startsWith('marksheet-') || id.startsWith('sessions-')) {

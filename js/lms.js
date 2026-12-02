@@ -106,6 +106,10 @@ const Demo = {
   async createAssignment(a) { const id = 'a' + rid(); this.d.assignments[id] = {...a, id}; this.write(); return id; },
   async deleteAssignment(id) { const a = this.d.assignments[id]; (a?.attachments || []).forEach(f => delete (this.d.files || {})[f.id]); delete this.d.assignments[id]; for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].assignmentId === id) delete this.d.submissions[k]; this.write(); },
   async updateAssignment(id, patch) { Object.assign(this.d.assignments[id], patch); this.write(); },
+  async getSetting(id) { return (this.d.settings || {})[id] || null; },
+  async saveSetting(id, data) { /* deep merge, like Firestore set(..., {merge: true}) */
+    const merge = (t, src) => { for (const [k, v] of Object.entries(src)) t[k] = v && typeof v === 'object' && !Array.isArray(v) ? merge(t[k] && typeof t[k] === 'object' && !Array.isArray(t[k]) ? t[k] : {}, v) : v; return t; };
+    this.d.settings = this.d.settings || {}; this.d.settings[id] = merge(this.d.settings[id] || {}, JSON.parse(JSON.stringify(data))); this.write(); },
   async listCatalog() { return Object.values(this.d.catalog || {}); },
   async saveCatalog(id, data) { this.d.catalog = this.d.catalog || {}; id = id || 'c' + rid(); this.d.catalog[id] = {...data, id}; this.write(); return id; },
   async deleteCatalog(id) { const c = this.d.catalog?.[id]; (c?.attachments || []).forEach(f => delete (this.d.files || {})[f.id]); delete this.d.catalog[id]; this.write(); },
@@ -183,6 +187,8 @@ const Fire = {
     if (atts.length) await this.deleteFiles(atts.map(f => f.id)).catch(() => {});
   },
   updateAssignment(id, patch) { return this.fs.collection('assignments').doc(id).update(patch); },
+  async getSetting(id) { const d = await this.fs.collection('settings').doc(id).get(); return d.exists ? d.data() : null; },
+  saveSetting(id, data) { return this.fs.collection('settings').doc(id).set(data, {merge: true}); },
   async listCatalog() { const s = await this.fs.collection('catalog').get(); return s.docs.map(d => ({id: d.id, ...d.data()})); },
   async saveCatalog(id, data) { const ref = id ? this.fs.collection('catalog').doc(id) : this.fs.collection('catalog').doc(); await ref.set(data); return ref.id; },
   async deleteCatalog(id) { const d = await this.fs.collection('catalog').doc(id).get(); const atts = d.exists ? (d.data().attachments || []) : []; await this.fs.collection('catalog').doc(id).delete(); if (atts.length) await this.deleteFiles(atts.map(f => f.id)).catch(() => {}); },
@@ -349,6 +355,7 @@ async function workView(main, id) {
   const K = kindOf(a); const g = a.group ? myGroup(ME) : null;
   const headHtml = `<header class="vhead"><div class="eyebrow"><a href="#home">My activities</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(a.title)}</h1><p class="task">${esc(a.instructions)}</p>`;
   if (a.group && !g) { main.innerHTML = `<div class="wrap">${headHtml}</header><div class="verdict idle">This is a group activity, and your teacher has not added you to a micro-project group yet.</div></div>`; return; }
+  const K6S = K === 'course' ? k6Settings(await API.getSetting('k6').catch(() => null)) : null;
   const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded';
   const mp = g ? mpItem(g.mp) : null; const lab = '';
   /* files from the admin's list (the assignment, or the group's micro project) plus the teacher's own */
@@ -364,6 +371,7 @@ async function workView(main, id) {
       <label class="row small"><input type="checkbox" id="wAiNone" ${src.aiNone ? 'checked' : ''} ${dis}> I did not use any AI tool</label>
       <label class="f" id="wAiHow">How did you use AI? Which prompts, what it produced, and what you checked or changed yourself<textarea id="wAi" rows="3" ${ro} placeholder="e.g. Used GitHub Copilot to suggest the C function for rail fence encryption; tested it with 5 inputs and fixed the zig-zag index bug myself.">${v('aiLog')}</textarea></label></fieldset>`;
   const fields = K === 'course' ? `
+      <label class="f">Which course from your college's list (K-6)?<select id="cK6" ${dis}><option value="">Another course</option>${K6S.courses.map(c => `<option value="${esc(c.code)}"${src.k6course === c.code ? ' selected' : ''}>${esc(k6CourseLabel(c))}</option>`).join('')}</select>${K6S.courses.some(c => safeUrl(c.link)) ? `<span class="small muted">Course links: ${K6S.courses.filter(c => safeUrl(c.link)).map(c => `<a href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener noreferrer">${esc(c.code)}</a>`).join(' · ')}</span>` : ''}</label>
       <div class="grid2"><label class="f"><span class="req">Platform</span><select id="cPlat" ${dis}>${PLATFORMS.map(p => `<option${src.platform === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label><label class="f"><span class="req">Course name</span><input type="text" id="cName" ${ro} value="${v('courseName')}" maxlength="200" placeholder="e.g. Introduction to Cyber Security"></label></div>
       <div class="grid3"><label class="f"><span class="req">Completed on</span><input type="date" id="cDate" ${ro} value="${v('completedOn')}"></label><label class="f"><span class="req">Certificate link</span><input type="url" id="cUrl" ${ro} value="${v('certUrl')}" placeholder="https://"></label><label class="f">Certificate ID<input type="text" id="cId" ${ro} value="${v('certId')}" maxlength="80"></label></div>
       <label class="f">What did you learn? (optional)<textarea id="wAnswer" rows="4" ${ro}>${v('answer')}</textarea></label>`
@@ -390,7 +398,7 @@ async function workView(main, id) {
   if (noneBox && !locked) { noneBox.onchange = syncAi; $$('[data-ai]').forEach(c => c.addEventListener('change', () => { if (c.checked) noneBox.checked = false; syncAi(); })); }
   syncAi();
   if (locked) return;
-  const collect = () => K === 'course' ? {platform: $('#cPlat').value, courseName: $('#cName').value.trim(), completedOn: $('#cDate').value, certUrl: $('#cUrl').value.trim(), certId: $('#cId').value.trim(), answer: $('#wAnswer').value.trim()}
+  const collect = () => K === 'course' ? {k6course: $('#cK6') ? $('#cK6').value : '', platform: $('#cPlat').value, courseName: $('#cName').value.trim(), completedOn: $('#cDate').value, certUrl: $('#cUrl').value.trim(), certId: $('#cId').value.trim(), answer: $('#wAnswer').value.trim()}
     : {answer: $('#wAnswer').value.trim(), link: $('#wLink').value.trim(), repo: $('#wRepo').value.trim(), aiTools: $$('[data-ai]').filter(c => c.checked).map(c => c.dataset.ai), aiNone: $('#wAiNone').checked, aiLog: $('#wAi').value.trim()};
   const f = $('#subForm'); let t;
   f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (!f.isConnected) return; store.set(dkey, collect()); $('#wDraft').textContent = 'Draft saved in this browser.'; }, 600); });
@@ -623,7 +631,7 @@ async function studentsView(main) {
   const cell = (M, k) => M.totals[k].count ? `${M.conv[k]}<br><span class="small muted">${M.totals[k].got}/${M.totals[k].max}</span>` : '—';
   main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Marksheets</span></div><h1>Students and marksheets</h1><p class="lede">Marks from the micro-project (group), assignments and online courses (individual). Print one student's marksheet, every student's, or the class marksheet for ${fb ? 'batch ' + esc(fb) : 'all students shown'}.</p>
     <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="stBatch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label></div>
-    <div class="row"><button class="btn primary" id="stClassPrint" ${rows.length ? '' : 'disabled'}>Print class marksheet</button><button class="btn" id="stClassPdf" ${rows.length ? '' : 'disabled'}>Class marksheet PDF</button><button class="btn" id="stAllPrint" ${rows.length ? '' : 'disabled'}>Print all individual marksheets (${rows.length})</button><button class="btn ghost" id="stCsv">Export CSV</button></div></header>
+    <div class="row"><button class="btn primary" id="stClassPrint" ${rows.length ? '' : 'disabled'}>Print class marksheet</button><button class="btn" id="stClassPdf" ${rows.length ? '' : 'disabled'}>Class marksheet PDF</button><button class="btn" id="stAllPrint" ${rows.length ? '' : 'disabled'}>Print all individual marksheets (${rows.length})</button><button class="btn ghost" id="stCsv">Export CSV</button><a class="btn" href="#k6">Format K-6 (PDF / Excel)</a></div></header>
     ${rows.length ? `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Name</th><th>Batch</th><th>Group</th><th class="num">Micro-project (${SCHEME.microproject})</th><th class="num">Assignments (${SCHEME.assignment})</th><th class="num">Course (${SCHEME.course})</th><th class="num">Total (${SCHEME_TOTAL})</th><th class="num">Final (${FINAL_OUT_OF})</th><th></th></tr></thead><tbody>${rows.map(({u, M}) => `<tr><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.name || '')}<br><span class="small muted">${esc(u.email || '')}</span></td><td>${esc(u.batch || '')}</td><td class="small">${M.g ? `<a href="#group-${esc(M.g.id)}">${esc(M.g.name)}</a>` : '<span class="chip bad">No group</span>'}</td><td class="num">${cell(M, 'microproject')}</td><td class="num">${cell(M, 'assignment')}</td><td class="num">${cell(M, 'course')}</td><td class="num">${M.conv.total}</td><td class="num"><b>${M.conv.final}</b></td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm" href="#marksheet-${esc(u.uid)}">View</a><button class="btn sm" data-print="${esc(u.uid)}">Print</button></div></td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">${esc(schemeText)}. Each category is scaled from the marks of all activities allotted in it (small grey figure: marks obtained of the maximum), so several assignments together count for ${SCHEME.assignment}. Work not yet evaluated counts 0 until marks are given.</p>` : '<div class="empty">No students have registered yet. Share the app link with your class; they register themselves.</div>'}
   </div>`;
@@ -704,7 +712,7 @@ function renderNav() {
     return;
   }
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>`;
+    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot an activity') + link('groups', 'Groups and micro projects') + link('students', 'Students and marksheets') + link('k6', 'Format K-6') + (ME.role === 'admin' ? link('users', 'Users and roles') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list (upload)' : 'Assignment & micro-project list')}${link('profile', 'My profile')}</div>`;
 }
 function closeMenu() { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
 $('#menuBtn').onclick = () => { const o = !$('#side').classList.contains('open'); $('#side').classList.toggle('open', o); $('#scrim').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', String(o)); };
